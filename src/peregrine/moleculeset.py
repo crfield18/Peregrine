@@ -1073,6 +1073,7 @@ class MoleculeSet:
         rmsd_threshold: float = 0.125,
         reference_topo: bool = False,
         job_scheduler_used: None | str = "slurm",
+        HPC_partition: str | None = None,
         scratch_dir: str | None = None,
         max_time: int = 2880,
         restrict_metal_ligand_bonds: bool = False,
@@ -1097,6 +1098,7 @@ class MoleculeSet:
                 rmsd_threshold=rmsd_threshold,
                 reference_topo=reference_topo,
                 job_scheduler_used=job_scheduler_used,
+                HPC_partition=HPC_partition,
                 scratch_dir=scratch_dir,
                 max_time=max_time,
                 restrict_metal_ligand_bonds=restrict_metal_ligand_bonds,
@@ -1114,6 +1116,9 @@ class MoleculeSet:
         with open(crest_file_directory / "submit_jobs.sh", "w") as f:
             f.write(submit_jobs)
             f.close()
+
+    def WriteXTBInput(self):
+        pass
 
     # === Read comp chem output calculations ===
 

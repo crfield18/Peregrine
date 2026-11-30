@@ -4588,6 +4588,7 @@ python {self.Identifier}.py"""
         crest_command: str,
         scratch_dir: str,
         runtype: str,
+        HPC_partition: str | None = None,
         CPU_count: int = 4,
         max_memory: int = 1000,
         max_time: int = 2880,
@@ -4600,8 +4601,10 @@ python {self.Identifier}.py"""
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task={CPU_count}
-
-INPUT_DIR=$(pwd)
+"""
+        if HPC_partition is not None:
+            bash_str += f"#SBATCH --partition={HPC_partition}\n\n"
+        bash_str += f"""INPUT_DIR=$(pwd)
 SCRATCH_DIR={scratch_dir}/$SLURM_JOB_ID
 
 mkdir -p $SCRATCH_DIR
@@ -4653,6 +4656,7 @@ rm crest_dynamics.trj
         rmsd_threshold: float = 0.125,
         reference_topo: bool = False,
         job_scheduler_used: None | str = "slurm",
+        HPC_partition: str | None = None,
         max_time: int = 2880,
         restrict_metal_ligand_bonds: bool = False,
         MD_length_ps: float = 100.0,
@@ -4736,6 +4740,7 @@ crest {self.Identifier}.toml --T {CPU_count} > {self.Identifier}.out"""
                         max_time=max_time,
                         crest_command=crest_command,
                         scratch_dir=scratch_dir,
+                        HPC_partition=HPC_partition,
                     )
                 )
                 f.close()
