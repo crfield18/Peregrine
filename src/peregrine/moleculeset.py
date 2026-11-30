@@ -1117,8 +1117,54 @@ class MoleculeSet:
             f.write(submit_jobs)
             f.close()
 
-    def WriteXTBInput(self):
-        pass
+    def WriteXTBInput(
+        self,
+        xtb_input_file_directory: str,
+        xtb_binary_path: str | None = None,
+        solvent_model: str | None = None,
+        solvent: str | None = None,
+        opt_tol: str | None = None,
+        opt_cycles: int | None = None,
+        xtb_method: str = "gxtb",
+        fixed_atoms: list[int] | None = None,
+        constrain_bonds: list[list[int, int, float]] | None = None,
+        force_constant: float = 10.0,
+        time_limit: float = 10000,
+        optimise_geometry: bool = True,
+        get_gradients: bool = False,
+        use_temp_folder: bool = True,
+        HPC_partition: str | None = None,
+    ):
+        os.makedirs(xtb_input_file_directory, exist_ok=True)
+
+        submit_jobs_str = ""
+        for molObj in self.MoleculesDict.values():
+            xtb_py_str, xtb_sh_str = molObj.WriteXTBInput(
+                xtb_binary_path=xtb_binary_path,
+                solvent_model=solvent_model,
+                solvent=solvent,
+                opt_tol=opt_tol,
+                opt_cycles=opt_cycles,
+                xtb_method=xtb_method,
+                fixed_atoms=fixed_atoms,
+                constrain_bonds=constrain_bonds,
+                force_constant=force_constant,
+                time_limit=time_limit,
+                optimise_geometry=optimise_geometry,
+                get_gradients=get_gradients,
+                use_temp_folder=use_temp_folder,
+                HPC_partition=HPC_partition,
+            )
+            with open(xtb_input_file_directory / f"{molObj.Identifier}.py", "w") as f:
+                f.write(xtb_py_str)
+                f.close()
+            with open(xtb_input_file_directory / f"{molObj.Identifier}.sh", "w") as f:
+                f.write(xtb_sh_str)
+                f.close()
+            with open(xtb_input_file_directory / f"{molObj.Identifier}.mol", "w") as f:
+                f.write(molObj.WriteMolString())
+                f.close()
+            submit_jobs_str += f"sbatch {molObj.Identifier}.sh\n"
 
     # === Read comp chem output calculations ===
 

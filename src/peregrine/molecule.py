@@ -4745,6 +4745,91 @@ crest {self.Identifier}.toml --T {CPU_count} > {self.Identifier}.out"""
                 )
                 f.close()
 
+    def WriteXTBInput(
+        self,
+        xtb_binary_path: str | None = None,
+        solvent_model: str | None = None,
+        solvent: str | None = None,
+        opt_tol: str | None = None,
+        opt_cycles: int | None = None,
+        xtb_method: str = "gxtb",
+        fixed_atoms: list[int] | None = None,
+        constrain_bonds: list[list[int, int, float]] | None = None,
+        force_constant: float = 10.0,
+        time_limit: float = 10000,
+        optimise_geometry: bool = True,
+        get_gradients: bool = False,
+        use_temp_folder: bool = True,
+        HPC_partition: str | None = None,
+    ):
+        xtb_py_str = f"""from peregrine.molecule import Molecule
+from pathlib import Path
+
+with open(Path(__file__).parent / '{self.Identifier}.mol', 'r') as f:
+    molObj_str = f.read()
+    f.close()
+
+molObj = Molecule.ReadMolString(molObj_str)
+
+molObj.OptimiseGeometry_xTB_bin(
+    xtb_binary_path={xtb_binary_path!r},
+    solvent_model={solvent_model!r},
+    solvent={solvent!r},
+    opt_tol={opt_tol!r},
+    opt_cycles={opt_cycles!r},
+    xtb_method={xtb_method!r},
+    fixed_atoms={fixed_atoms!r},
+    constrain_bonds={constrain_bonds!r},
+    force_constant={force_constant!r},
+    time_limit={time_limit!r},
+    optimise_geometry={optimise_geometry!r},
+    get_gradients={get_gradients!r},
+    use_temp_folder={use_temp_folder!r},
+)
+
+with open(Path(__file__).parent / '{self.Identifier}.mol', 'w') as f:
+    f.write(molObj.WriteMolString())
+    f.close()"""
+
+        time = _GeneralHelper_MinutesToHHMMSS(int(round(time_limit/60, 0)) + 2)
+        xtb_sh_str = f"""#!/bin/bash
+#SBATCH --job-name={self.Identifier}
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=1000
+#SBATCH --time={time}
+"""
+        if HPC_partition is not None:
+            xtb_sh_str += f"#SBATCH --partition={HPC_partition}\n\n"
+        xtb_sh_str +=f"""INPUT_DIR=$(pwd)
+SCRATCH_DIR=/scratch-fsx/samuel.mace/$SLURM_JOB_ID
+mkdir -p $SCRATCH_DIR
+cd $SCRATCH_DIR
+cp $INPUT_DIR/{self.Identifier}.py $SCRATCH_DIR
+cp $INPUT_DIR/{self.Identifier}.mol $SCRATCH_DIR
+
+source ~/miniforge3/etc/profile.d/conda.sh
+conda activate chem-env
+
+# one thread per process — ProcessPoolExecutor provides the parallelism
+export OMP_NUM_THREADS=1
+export MKL_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
+
+python -u {self.Identifier}.py
+
+# Copy results back to permanent storage
+cp *.out $INPUT_DIR/
+cp *.py $INPUT_DIR/
+cp *.mol $INPUT_DIR/
+
+# Clean up the scratch directory
+rm -rf $SCRATCH_DIR
+
+cd $INPUT_DIR"""
+        return xtb_py_str, xtb_sh_str
+
     # === Convert Molecule Objects ===
 
     def MoleculeToRDKitMol(self, SuppressRDKitWarnings: bool = True) -> Chem.RWMol:
