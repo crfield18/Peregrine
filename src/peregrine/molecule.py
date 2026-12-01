@@ -3140,15 +3140,47 @@ class Molecule:
         return np.arccos(cos_angle)
 
     def GetTorsionalAngle(
-            self,
-            AtomLabels: list[str] | None = None,
-            AtomIndices: list[int] | None = None,
-            AtomObjects: list[Atom] | None = None,
-        ):
+        self,
+        AtomLabels: list[str] | None = None,
+        AtomIndices: list[int] | None = None,
+        AtomObjects: list[Atom] | None = None,
+    ) -> float:
+        """
+        Calculate the torsional (dihedral) angle between four atoms in radians.
+
+        The angle is the rotation about the central bond between the second and
+        third atoms. For example, GetTorsionalAngle(AtomLabels=['H1', 'C1', 'C2', 'H4'])
+        calculates the H1-C1-C2-H4 torsion about the C1-C2 bond.
+
+        The sign follows the IUPAC convention (same as RDKit GetDihedralRad):
+        looking along atom 2 -> atom 3, the angle is positive if atom 1 must be
+        rotated clockwise to eclipse atom 4. The result lies in (-pi, pi].
+
+        Parameters:
+            AtomLabels (list[str] | None): Labels of four atoms (e.g., ['H1', 'C1', 'C2', 'H4'])
+            AtomIndices (list[int] | None): Indices of four atoms in AtomsList
+            AtomObjects (list[Atom] | None): Direct references to four Atom objects
+
+        Returns:
+            float: The torsional angle in radians, in the range (-pi, pi]
+
+        Raises:
+            ValueError: If not exactly 4 atoms provided, or invalid atom specification
+            IndexError: If atom indices are out of bounds
+            ValueError: If the torsion is undefined (coincident atoms, or three
+                consecutive atoms collinear)
+
+        Examples:
+            # Using atom labels
+            torsion = molecule.GetTorsionalAngle(AtomLabels=['H1', 'C1', 'C2', 'H4'])
+
+            # Using atom indices
+            torsion = molecule.GetTorsionalAngle(AtomIndices=[0, 1, 2, 3])
+        """
         # Determine atom indices
         if AtomIndices is not None:
             if len(AtomIndices) != 4:
-                raise ValueError("AtomIndexs must contain exactly 4 indices")
+                raise ValueError("AtomIndices must contain exactly 4 indices")
             atomIdx1, atomIdx2, atomIdx3, atomIdx4 = AtomIndices
             if not all(0 <= idx < self.NumberOfAtoms for idx in AtomIndices):
                 raise IndexError("Atom indices out of bounds")
@@ -3173,8 +3205,36 @@ class Molecule:
                 raise ValueError(f"Atom object not found in molecule: {e}")
         else:
             raise ValueError(
-                "GetBondAngle requires AtomLabels, AtomIndexs, or AtomObjects"
+                "GetTorsionalAngle requires AtomLabels, AtomIndices, or AtomObjects"
             )
+
+        # Bond vectors along the chain 1 -> 2 -> 3 -> 4
+        b_2_1 = self.AtomsList[atomIdx2].Coordinates - self.AtomsList[atomIdx1].Coordinates
+        b_3_2 = self.AtomsList[atomIdx3].Coordinates - self.AtomsList[atomIdx2].Coordinates
+        b_4_3 = self.AtomsList[atomIdx4].Coordinates - self.AtomsList[atomIdx3].Coordinates
+
+        b_3_2_norm = np.linalg.norm(b_3_2)
+        if b_3_2_norm == 0:
+            raise ValueError(f"Torsional angle undefined: central atoms {atomIdx2} and {atomIdx3} at same location")
+
+        # Normals to the planes (1, 2, 3) and (2, 3, 4)
+        n1 = np.cross(b_2_1, b_3_2)
+        n2 = np.cross(b_3_2, b_4_3)
+
+        # A zero normal means three consecutive atoms are collinear (or coincident)
+        tol = 1e-10
+        if np.linalg.norm(n1) < tol or np.linalg.norm(n2) < tol:
+            raise ValueError(
+                "Torsional angle undefined: three consecutive atoms are collinear"
+            )
+
+        # Signed angle with atan2 (numerically stable, no arccos clipping needed)
+        m1 = np.cross(n1, b_3_2 / b_3_2_norm)
+        x = np.dot(n1, n2)
+        y = np.dot(m1, n2)
+
+        # Calculate angle in radians, range (-pi, pi]
+        return float(-np.arctan2(y, x))
 
     def AtomicSymbolCount(self, AtomicSymbol: str) -> int:
         atom_count = 0
@@ -7569,8 +7629,10 @@ $end"""
             raise ValueError(
                 "ChangeBond requires AtomLabels, AtomIndices, or AtomObjects"
             )
+        PES_TorsionalAngles = [np.deg2rad(i) for i in PES_TorsionalAngles]
 
-        PES_TorsionalAngles = sorted([np.deg2rad(i) for i in PES_TorsionalAngles])
+        # Pre-optimise molecule
+        self.OptimiseGeometry_xTB_bin()
 
         # Translate molecule so atomIdx2 is at origin
         displacement = np.linalg.norm(self.AtomsList[atomIdx2].Coordinates)
@@ -7583,9 +7645,57 @@ $end"""
         rot_vector = self.AtomsList[atomIdx3].Coordinates - self.AtomsList[atomIdx2].Coordinates
         rot_vector = rot_vector / np.linalg.norm(rot_vector)
         # Get current torsional angle
+        current_torsional_angle = self.GetTorsionalAngle(
+            AtomIndices=[atomIdx1, atomIdx2, atomIdx3, atomIdx4]
+        )
+        if current_torsional_angle < 0:
+            angle_diff = np.pi + current_torsional_angle
+            current_torsional_angle = angle_diff + np.pi
+        PES_TorsionalAngles.append(current_torsional_angle)
+        PES_TorsionalAngles = np.array(sorted(PES_TorsionalAngles))
+        PES_TorsionalAngles = PES_TorsionalAngles - current_torsional_angle
+        # Get index of 0 angle
+        angle0Idx = None
+        for idx, angle in enumerate(PES_TorsionalAngles):
+            if angle == 0:
+                angle0Idx = idx
+                break
+        PES_angles_array_1 = np.flip(PES_TorsionalAngles[:angle0Idx])
+        PES_angles_array_2 = PES_TorsionalAngles[angle0Idx:]
+        # Rotate atoms, optimise and calculate PES energy
+        molObjs = []
+        prev_theta = 0
+        molObj = deepcopy(self)
+        for idx, theta in enumerate(PES_angles_array_1):
+            new_theta = theta - prev_theta
+            rot_mat = _GeneralHelper_GetRotationMatrix(rotation_axis=rot_vector, theta=new_theta)
+            prev_theta = theta
+            molObj.AtomsList[atomIdx4].Coordinates = rot_mat @ molObj.AtomsList[atomIdx4].Coordinates
+            molObj.OptimiseGeometry_UFF(
+                fixed_atoms=[atomIdx1, atomIdx2, atomIdx3, atomIdx4],
+            )
+            molObj.OptimiseGeometry_xTB_bin(
+                fixed_atoms=[atomIdx1, atomIdx2, atomIdx3, atomIdx4],
+            )
+            molObj.OptimiseGeometry_xTB_bin(optimise_geometry=False, get_gradients=True)
+            molObjs.append(deepcopy(molObj))
+        prev_theta = 0
+        molObj = deepcopy(self)
+        for idx, theta in enumerate(PES_angles_array_2):
+            new_theta = theta - prev_theta
+            rot_mat = _GeneralHelper_GetRotationMatrix(rotation_axis=rot_vector, theta=new_theta)
+            prev_theta = theta
+            molObj.AtomsList[atomIdx4].Coordinates = rot_mat @ molObj.AtomsList[atomIdx4].Coordinates
+            molObj.OptimiseGeometry_UFF(
+                fixed_atoms=[atomIdx1, atomIdx2, atomIdx3, atomIdx4],
+            )
+            molObj.OptimiseGeometry_xTB_bin(
+                fixed_atoms=[atomIdx1, atomIdx2, atomIdx3, atomIdx4],
+            )
+            molObj.OptimiseGeometry_xTB_bin(optimise_geometry=False, get_gradients=True)
+            molObjs.append(deepcopy(molObj))
+        return molObjs
         
-
-
     def OptimiseGeometry_tblite(
         self,
         solvent_model: str | None = None,
