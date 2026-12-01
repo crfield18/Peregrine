@@ -3139,6 +3139,43 @@ class Molecule:
         # Calculate angle in radians
         return np.arccos(cos_angle)
 
+    def GetTorsionalAngle(
+            self,
+            AtomLabels: list[str] | None = None,
+            AtomIndices: list[int] | None = None,
+            AtomObjects: list[Atom] | None = None,
+        ):
+        # Determine atom indices
+        if AtomIndices is not None:
+            if len(AtomIndices) != 4:
+                raise ValueError("AtomIndexs must contain exactly 4 indices")
+            atomIdx1, atomIdx2, atomIdx3, atomIdx4 = AtomIndices
+            if not all(0 <= idx < self.NumberOfAtoms for idx in AtomIndices):
+                raise IndexError("Atom indices out of bounds")
+        elif AtomLabels is not None:
+            if len(AtomLabels) != 4:
+                raise ValueError("AtomLabels must contain exactly 4 labels")
+            if not all(label in self.AtomsDict for label in AtomLabels):
+                raise ValueError("One or more atom labels not found in molecule")
+            atomIdx1 = self.AtomsDict[AtomLabels[0]][0]
+            atomIdx2 = self.AtomsDict[AtomLabels[1]][0]
+            atomIdx3 = self.AtomsDict[AtomLabels[2]][0]
+            atomIdx4 = self.AtomsDict[AtomLabels[3]][0]
+        elif AtomObjects is not None:
+            if len(AtomObjects) != 4:
+                raise ValueError("AtomObjects must contain exactly 4 objects")
+            try:
+                atomIdx1 = self.AtomsDict[AtomObjects[0].Label][0]
+                atomIdx2 = self.AtomsDict[AtomObjects[1].Label][0]
+                atomIdx3 = self.AtomsDict[AtomObjects[2].Label][0]
+                atomIdx4 = self.AtomsDict[AtomObjects[3].Label][0]
+            except KeyError as e:
+                raise ValueError(f"Atom object not found in molecule: {e}")
+        else:
+            raise ValueError(
+                "GetBondAngle requires AtomLabels, AtomIndexs, or AtomObjects"
+            )
+
     def AtomicSymbolCount(self, AtomicSymbol: str) -> int:
         atom_count = 0
         for atomObj in self.AtomsList:
@@ -4760,6 +4797,8 @@ crest {self.Identifier}.toml --T {CPU_count} > {self.Identifier}.out"""
         optimise_geometry: bool = True,
         get_gradients: bool = False,
         use_temp_folder: bool = True,
+        scratch_dir: str | None = None,
+        chemenv_setup: str | None = None,
         HPC_partition: str | None = None,
     ):
         xtb_py_str = f"""from peregrine.molecule import Molecule
@@ -4803,14 +4842,13 @@ with open(Path(__file__).parent / '{self.Identifier}.mol', 'w') as f:
         if HPC_partition is not None:
             xtb_sh_str += f"#SBATCH --partition={HPC_partition}\n\n"
         xtb_sh_str +=f"""INPUT_DIR=$(pwd)
-SCRATCH_DIR=/scratch-fsx/samuel.mace/$SLURM_JOB_ID
+SCRATCH_DIR={scratch_dir}$SLURM_JOB_ID
 mkdir -p $SCRATCH_DIR
 cd $SCRATCH_DIR
 cp $INPUT_DIR/{self.Identifier}.py $SCRATCH_DIR
 cp $INPUT_DIR/{self.Identifier}.mol $SCRATCH_DIR
 
-source ~/miniforge3/etc/profile.d/conda.sh
-conda activate chem-env
+{chemenv_setup}
 
 # one thread per process — ProcessPoolExecutor provides the parallelism
 export OMP_NUM_THREADS=1
@@ -7417,7 +7455,7 @@ $end"""
                 xtb_method=optimisation_method,
                 xtb_binary_path=xtb_binary_path,
             )
-        # Translate molecule so atomIdx1 is at origin
+        # Translate molecule so atomIdx2 is at origin
         displacement = np.linalg.norm(self.AtomsList[atomIdx2].Coordinates)
         unit_vector = self.AtomsList[atomIdx2].Coordinates / displacement
         self.TranslateMolecule(
@@ -7477,6 +7515,76 @@ $end"""
             molObj = deepcopy(molObj)
 
         return molObjs
+
+    def CalculateTorsionalAnglePES(
+        self,
+        PES_TorsionalAngles: list[float],
+        AtomLabels: list[str] | None = None,
+        AtomIndices: list[int] | None = None,
+        AtomObjects: list[Atom] | None = None,
+        optimisation_method: None | str = "gxtb",
+        calculation_method: str = "gxtb",
+        xtb_binary_path: str | None = None,
+    ):
+        # Determine atom indices
+        if AtomIndices is not None:
+            if len(AtomIndices) != 4:
+                raise ValueError("AtomIndices must contain exactly 4 indices")
+            atomIdx1, atomIdx2, atomIdx3, atomIdx4 = AtomIndices
+            if not (
+                0 <= atomIdx1 < self.NumberOfAtoms
+                and 0 <= atomIdx2 < self.NumberOfAtoms
+                and 0 <= atomIdx3 < self.NumberOfAtoms
+                and 0 <= atomIdx4 < self.NumberOfAtoms
+            ):
+                raise IndexError(
+                    f"Atom indices out of bounds: {atomIdx1}, {atomIdx2}, {atomIdx3}, {atomIdx4}"
+                )
+        elif AtomLabels is not None:
+            if len(AtomLabels) != 4:
+                raise ValueError("AtomLabels must contain exactly 4 labels")
+            if AtomLabels[0] not in self.AtomsDict:
+                raise ValueError(f"Atom label '{AtomLabels[0]}' not found")
+            if AtomLabels[1] not in self.AtomsDict:
+                raise ValueError(f"Atom label '{AtomLabels[1]}' not found")
+            if AtomLabels[2] not in self.AtomsDict:
+                raise ValueError(f"Atom label '{AtomLabels[2]}' not found")
+            if AtomLabels[3] not in self.AtomsDict:
+                raise ValueError(f"Atom label '{AtomLabels[3]}' not found")
+            atomIdx1 = self.AtomsDict[AtomLabels[0]][0]
+            atomIdx2 = self.AtomsDict[AtomLabels[1]][0]
+            atomIdx3 = self.AtomsDict[AtomLabels[2]][0]
+            atomIdx4 = self.AtomsDict[AtomLabels[3]][0]
+        elif AtomObjects is not None:
+            if len(AtomObjects) != 4:
+                raise ValueError("AtomObjects must contain exactly 4 objects")
+            try:
+                atomIdx1 = self.AtomsDict[AtomObjects[0].Label][0]
+                atomIdx2 = self.AtomsDict[AtomObjects[1].Label][0]
+                atomIdx3 = self.AtomsDict[AtomObjects[2].Label][0]
+                atomIdx4 = self.AtomsDict[AtomObjects[3].Label][0]
+            except KeyError as e:
+                raise ValueError(f"Atom object not found in molecule: {e}")
+        else:
+            raise ValueError(
+                "ChangeBond requires AtomLabels, AtomIndices, or AtomObjects"
+            )
+
+        PES_TorsionalAngles = sorted([np.deg2rad(i) for i in PES_TorsionalAngles])
+
+        # Translate molecule so atomIdx2 is at origin
+        displacement = np.linalg.norm(self.AtomsList[atomIdx2].Coordinates)
+        unit_vector = self.AtomsList[atomIdx2].Coordinates / displacement
+        self.TranslateMolecule(
+            TranslationVector=-unit_vector,
+            Displacement=displacement,
+        )
+        # Define Torsional rotation vector as atomIdx2 to atomIdx3
+        rot_vector = self.AtomsList[atomIdx3].Coordinates - self.AtomsList[atomIdx2].Coordinates
+        rot_vector = rot_vector / np.linalg.norm(rot_vector)
+        # Get current torsional angle
+        
+
 
     def OptimiseGeometry_tblite(
         self,

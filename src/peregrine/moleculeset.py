@@ -35,6 +35,8 @@ import numpy as np
 
 from dscribe.descriptors import SOAP
 
+from peregrine.molecule import _GeneralHelper_MinutesToHHMMSS
+
 
 def _GeneralHelper_CalculateRAM(
     package: str,
@@ -74,6 +76,18 @@ def _GeneralHelper_TooSmallBondAngle(
             if theta <= minimum_bond_angle:
                 return True
     return False
+
+
+def _GeneralHelper_RattleCoordinates(args):
+    # Written by Claude Opus 5.5, function is untested
+    key, coords, sigma, max_displacement, seed_seq = args
+    rng = np.random.default_rng(seed_seq)
+    n_atoms = coords.shape[0]
+    directions = rng.normal(size=(n_atoms, 3))
+    directions /= np.linalg.norm(directions, axis=1, keepdims=True)
+    distances = np.abs(rng.normal(0.0, sigma, size=n_atoms))
+    distances = np.minimum(distances, max_displacement)
+    return key, coords + directions * distances[:, None]
 
 
 def _GeneralHelper_TooLargeBondLength(
@@ -1133,11 +1147,20 @@ class MoleculeSet:
         optimise_geometry: bool = True,
         get_gradients: bool = False,
         use_temp_folder: bool = True,
+        scratch_dir: str | None = None,
+        chemenv_setup: str | None = None,
         HPC_partition: str | None = None,
+        jobs_per_array: None | int = 10,
     ):
         os.makedirs(xtb_input_file_directory, exist_ok=True)
 
         submit_jobs_str = ""
+        if jobs_per_array is not None:
+            array_count = 0
+            array_batch_count = 0
+            array_job_file = None
+            array_time_limit = int(round((time_limit * jobs_per_array) / 60, 0)) + 2
+            array_time_limit = _GeneralHelper_MinutesToHHMMSS(array_time_limit)
         for molObj in self.MoleculesDict.values():
             xtb_py_str, xtb_sh_str = molObj.WriteXTBInput(
                 xtb_binary_path=xtb_binary_path,
@@ -1153,18 +1176,59 @@ class MoleculeSet:
                 optimise_geometry=optimise_geometry,
                 get_gradients=get_gradients,
                 use_temp_folder=use_temp_folder,
+                scratch_dir=scratch_dir,
+                chemenv_setup=chemenv_setup,
                 HPC_partition=HPC_partition,
             )
             with open(xtb_input_file_directory / f"{molObj.Identifier}.py", "w") as f:
                 f.write(xtb_py_str)
                 f.close()
-            with open(xtb_input_file_directory / f"{molObj.Identifier}.sh", "w") as f:
-                f.write(xtb_sh_str)
-                f.close()
             with open(xtb_input_file_directory / f"{molObj.Identifier}.mol", "w") as f:
                 f.write(molObj.WriteMolString())
                 f.close()
-            submit_jobs_str += f"sbatch {molObj.Identifier}.sh\n"
+            if jobs_per_array is None:
+                with open(
+                    xtb_input_file_directory / f"{molObj.Identifier}.sh", "w"
+                ) as f:
+                    f.write(xtb_sh_str)
+                    f.close()
+                submit_jobs_str += f"sbatch {molObj.Identifier}.sh\n"
+            elif array_count == 0:
+                array_job_file = xtb_sh_str
+                array_job_file = array_job_file.replace(
+                    _GeneralHelper_MinutesToHHMMSS(int(round(time_limit / 60, 0)) + 2),
+                    array_time_limit,
+                )
+                # TODO: Change time limit
+                array_count += 1
+            elif array_count < jobs_per_array - 1:
+                xtb_sh_str = xtb_sh_str.split("INPUT_DIR=$(pwd)")[1]
+                array_job_file += f"\n{xtb_sh_str}"
+                array_count += 1
+            else:
+                xtb_sh_str = xtb_sh_str.split("INPUT_DIR=$(pwd)")[1]
+                array_job_file += f"\n{xtb_sh_str}"
+                array_count = 0
+                with open(
+                    xtb_input_file_directory / f"array_batch_{array_batch_count}.sh",
+                    "w",
+                ) as f:
+                    f.write(array_job_file)
+                    f.close()
+                array_job_file = ""
+                array_batch_count += 1
+                submit_jobs_str += f"sbatch array_batch_{array_batch_count}.sh\n"
+        if array_count > 0:
+            with open(
+                xtb_input_file_directory / f"array_batch_{array_batch_count}.sh",
+                "w",
+            ) as f:
+                f.write(array_job_file)
+                f.close()
+            submit_jobs_str += f"sbatch array_batch_{array_batch_count}.sh\n"
+        with open(xtb_input_file_directory / "submit_jobs.sh", "w") as f:
+            f.write(submit_jobs_str)
+            f.close()
 
     # === Read comp chem output calculations ===
 
@@ -1851,9 +1915,57 @@ class MoleculeSet:
         sigma: float,
         rng: np.random.Generator | None = None,
         seed: int | None = None,
+        max_displacement: float = 3.0,
+        max_workers: int | None = None,
+        chunksize: int | None = None,
     ):
-        for molObj in self.MoleculesDict.values():
-            molObj.RattleAtomCoordinates(sigma=sigma, rng=rng, seed=seed)
+        # Written by Claude Opus 5.5, function is untested
+        keys = list(self.MoleculesDict.keys())
+        n_total = len(keys)
+        if n_total == 0:
+            return
+
+        # One independent random stream per molecule; same seed gives the same result for any max_workers
+        if rng is not None:
+            root_seq = np.random.SeedSequence(int(rng.integers(2**63)))
+        else:
+            root_seq = np.random.SeedSequence(seed)
+        child_seqs = root_seq.spawn(n_total)
+
+        if max_workers is None:
+            try:
+                max_workers = len(os.sched_getaffinity(0))
+            except AttributeError:  # not available on macOS
+                max_workers = max(1, os.cpu_count() - 2)
+
+        args = [
+            (
+                key,
+                np.array(
+                    [a.Coordinates for a in self.MoleculesDict[key].AtomsList],
+                    dtype=float,
+                ),
+                sigma,
+                max_displacement,
+                child_seq,
+            )
+            for key, child_seq in zip(keys, child_seqs)
+        ]
+
+        if max_workers == 1 or n_total < 2 * max_workers:
+            results = map(_GeneralHelper_RattleCoordinates, args)
+            for key, new_coords in results:
+                for atomObj, xyz in zip(self.MoleculesDict[key].AtomsList, new_coords):
+                    atomObj.Coordinates = xyz
+            return
+
+        chunksize = chunksize or max(1, n_total // (max_workers * 4))
+        with ProcessPoolExecutor(max_workers=max_workers) as executor:
+            for key, new_coords in executor.map(
+                _GeneralHelper_RattleCoordinates, args, chunksize=chunksize
+            ):
+                for atomObj, xyz in zip(self.MoleculesDict[key].AtomsList, new_coords):
+                    atomObj.Coordinates = xyz
 
     def CalculateSOAPDescriptors(
         self,
