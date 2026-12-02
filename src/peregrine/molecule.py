@@ -7585,6 +7585,7 @@ $end"""
         optimisation_method: None | str = "gxtb",
         calculation_method: str = "gxtb",
         xtb_binary_path: str | None = None,
+        time_limit_per_opt: int = 10000,
     ):
         # Determine atom indices
         if AtomIndices is not None:
@@ -7632,7 +7633,10 @@ $end"""
         PES_TorsionalAngles = [np.deg2rad(i) for i in PES_TorsionalAngles]
 
         # Pre-optimise molecule
-        self.OptimiseGeometry_xTB_bin()
+        self.OptimiseGeometry_xTB_bin(
+            xtb_method=optimisation_method,
+            xtb_binary_path=xtb_binary_path,
+        )
 
         # Translate molecule so atomIdx2 is at origin
         displacement = np.linalg.norm(self.AtomsList[atomIdx2].Coordinates)
@@ -7666,6 +7670,7 @@ $end"""
         molObjs = []
         prev_theta = 0
         molObj = deepcopy(self)
+        og_identifier = self.Identifier
         for idx, theta in enumerate(PES_angles_array_1):
             new_theta = theta - prev_theta
             rot_mat = _GeneralHelper_GetRotationMatrix(rotation_axis=rot_vector, theta=new_theta)
@@ -7674,11 +7679,22 @@ $end"""
             molObj.OptimiseGeometry_UFF(
                 fixed_atoms=[atomIdx1, atomIdx2, atomIdx3, atomIdx4],
             )
+            if optimisation_method is not None:
+                molObj.OptimiseGeometry_xTB_bin(
+                    fixed_atoms=[atomIdx1, atomIdx2, atomIdx3, atomIdx4],
+                    xtb_binary_path=xtb_binary_path,
+                    xtb_method=optimisation_method,
+                    time_limit=time_limit_per_opt,
+                )
             molObj.OptimiseGeometry_xTB_bin(
-                fixed_atoms=[atomIdx1, atomIdx2, atomIdx3, atomIdx4],
+                optimise_geometry=False,
+                get_gradients=True,
+                xtb_binary_path=xtb_binary_path,
+                xtb_method=calculation_method,
             )
-            molObj.OptimiseGeometry_xTB_bin(optimise_geometry=False, get_gradients=True)
-            molObjs.append(deepcopy(molObj))
+            new_molObj = deepcopy(molObj)
+            new_molObj.Identifier = f"{og_identifier}_PES-{idx+1}"
+            molObjs.append(deepcopy(new_molObj))
         prev_theta = 0
         molObj = deepcopy(self)
         for idx, theta in enumerate(PES_angles_array_2):
@@ -7689,11 +7705,22 @@ $end"""
             molObj.OptimiseGeometry_UFF(
                 fixed_atoms=[atomIdx1, atomIdx2, atomIdx3, atomIdx4],
             )
+            if optimisation_method is not None:
+                molObj.OptimiseGeometry_xTB_bin(
+                    fixed_atoms=[atomIdx1, atomIdx2, atomIdx3, atomIdx4],
+                    xtb_binary_path=xtb_binary_path,
+                    xtb_method=optimisation_method,
+                    time_limit=time_limit_per_opt,
+                )
             molObj.OptimiseGeometry_xTB_bin(
-                fixed_atoms=[atomIdx1, atomIdx2, atomIdx3, atomIdx4],
+                optimise_geometry=False,
+                get_gradients=True,
+                xtb_binary_path=xtb_binary_path,
+                xtb_method=calculation_method,
             )
-            molObj.OptimiseGeometry_xTB_bin(optimise_geometry=False, get_gradients=True)
-            molObjs.append(deepcopy(molObj))
+            new_molObj = deepcopy(molObj)
+            new_molObj.Identifier = f"{og_identifier}_PES{idx}"
+            molObjs.append(deepcopy(new_molObj))
         return molObjs
         
     def OptimiseGeometry_tblite(
