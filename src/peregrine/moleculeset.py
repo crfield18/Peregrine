@@ -1479,7 +1479,9 @@ class MoleculeSet:
                 ],
             }
         )
-        instance.ResultsDF.set_index("Identifier", inplace=True)
+        # Reassign rather than inplace=True: pandas 3.1 deprecates the inplace
+        # keyword (PDEP-8) and will remove it, which would break this call.
+        instance.ResultsDF = instance.ResultsDF.set_index("Identifier")
         instance.ResultsDF.to_csv(str(output_mol_file_directory) + ".csv")
         # Save molObj files as V3000 .mol files
         instance.WriteMolFileDirectory(output_mol_file_directory)
@@ -1863,8 +1865,8 @@ class MoleculeSet:
                 "RMSD (A)": rmsd_values,
             }
         )
-        RMSD_df.set_index("Identifier", inplace=True)
-        return RMSD_df
+        # No inplace=True here either (deprecated in pandas 3.1, PDEP-8).
+        return RMSD_df.set_index("Identifier")
 
     def AssignBonds(self):
         self.WriteXYZFileDirectory(f"{str(Path(__file__).parent)}/temp_XYZ_files")
