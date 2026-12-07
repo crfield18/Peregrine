@@ -1,0 +1,17 @@
+# general
+* text=auto
+pixi.lock merge=binary linguist-language=YAML linguist-generated=true -diff
+*.sh text eol=lf
+*.zip filter=lfs diff=lfs merge=lfs -text
+*.png binary
+
+# Chemistry formats git has no built-in knowledge of.
+*.xyz  text eol=lf
+*.mol  text eol=lf
+*.mol2 text eol=lf
+*.out  text eol=lf
+*.fock text eol=lf
+
+# ORCA/Psi4 logs (up to 15 MB) and Fock matrices (N_basis^2 numbers at 16 digits)
+*.out  -diff linguist-generated=true
+*.fock -diff linguist-generated=true
