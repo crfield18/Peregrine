@@ -14,25 +14,26 @@ However, experimental chemists typically lack the programming and computational 
 
 # Installation
 
-Python Version 3.12 and all packages are downloaded within the conda environment that must be called "chem-env". All packages are managed with __Miniforge__, works well across different platforms and has BSD 3-clause license, handy for commercial use.
+Python Version 3.12 and all packages are managed with [__pixi__](https://pixi.sh), which downloads them from conda-forge into a `.pixi` folder inside this repository. The environment is defined in `pyproject.toml`, works well across different platforms and pixi has a BSD 3-clause license, handy for commercial use.
 
-## Installing Dependencies for chem-env, the python environment for Peregrine
+## Installing Dependencies and Peregrine itself
 ```
-conda env create -f environment.yml --name chem-env -y
+pixi install
 ```
+This also installs Peregrine in editable mode, so there is no separate `pip install -e .` step.
 
-## Activate the conda environment
+## Use the pixi environment
+Run a single command inside the environment:
 ```
-conda activate chem-env
+pixi run python my_script.py
 ```
-
-## Install Peregrine itself
+or open a shell with the environment activated:
 ```
-pip install -e .
-``` 
+pixi shell
+```
 
 ## Install the latest g-xTB release
-Download the latest release from the [Grimme Lab GitHub](https://github.com/grimme-lab/g-xtb). The files in the g-xTB release may flag the MacOS quarantine check. If this happens run:
+g-xTB is not on conda-forge, so it is still installed separately. Download the latest release from the [Grimme Lab GitHub](https://github.com/grimme-lab/g-xtb). The files in the g-xTB release may flag the MacOS quarantine check. If this happens run:
 
 ```
 cd /path/to/xtb-bleed-*/
@@ -41,9 +42,15 @@ chmod +x bin/*
 ./bin/xtb --version
 ```
 
+## CREST
+CREST has its own environment, because the conda-forge `crest` package brings the conda-forge `xtb` with it:
+```
+pixi run -e crest crest --version
+```
+
 ## Test to make sure Peregrine is correctly installed and working
 ```
-pytest -v -s
+pixi run test
 ```
 Make sure the pathway to the xtb binary is set.
 
