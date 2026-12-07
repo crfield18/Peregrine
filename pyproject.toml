@@ -73,8 +73,16 @@ xyzgraph = "==1.6.16"
 # The "polar" extra pulls in graph_longrange, which mace_polar needs.
 mace-torch = { version = "*", extras = ["polar"] }
 
+# Only the default feature, so the crest environment keeps using its own
+# conda-forge xtb. Prepending puts g-xTB ahead of any other xtb on PATH,
+# which is where Peregrine's binary finder looks first.
+[tool.pixi.activation.env]
+PATH = "$PIXI_PROJECT_ROOT/.pixi/gxtb/bin:$PATH"
+
 [tool.pixi.tasks]
-test = "pytest -v -s"
+install-gxtb = "bash scripts/install-gxtb.sh"
+# Several tests run g-xTB, so make sure it is there first.
+test = { cmd = "pytest -v -s", depends-on = ["install-gxtb"] }
 
 # CREST gets its own environment because the conda-forge crest package
 # depends on conda-forge xtb, which must stay out of the default environment.

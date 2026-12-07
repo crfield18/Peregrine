@@ -32,15 +32,12 @@ or open a shell with the environment activated:
 pixi shell
 ```
 
-## Install the latest g-xTB release
-g-xTB is not on conda-forge, so it is still installed separately. Download the latest release from the [Grimme Lab GitHub](https://github.com/grimme-lab/g-xtb). The files in the g-xTB release may flag the MacOS quarantine check. If this happens run:
-
+## Install g-xTB
+g-xTB is not on conda-forge, so it is downloaded from the [Grimme Lab GitHub](https://github.com/grimme-lab/g-xtb) release instead:
 ```
-cd /path/to/xtb-bleed-*/
-xattr -dr com.apple.quarantine .
-chmod +x bin/*
-./bin/xtb --version
+pixi run install-gxtb
 ```
+This puts the binary in `.pixi/gxtb/bin`, which the pixi environment adds to `PATH`. `pixi run test` runs it automatically if needed. Supported platforms are Linux x86_64 and macOS (arm64 and x86_64).
 
 ## CREST
 CREST has its own environment, because the conda-forge `crest` package brings the conda-forge `xtb` with it:
