@@ -402,7 +402,9 @@ def test_SplitMoleculeIntoComponents():
     assert components[0].NumberOfSubstructures == 1
     assert components[0].FormalCharge == 0
     assert components[0].Multiplicity == 1
-    assert components[0].WriteSMILESString() == "[H]C1=C([H])C([H])=C([H])C([H])=C1[H]"
+    # MoleculeToRDKitMol now perceives aromaticity (needed by GetAromaticAtoms),
+    # so RDKit writes benzene in aromatic rather than Kekule form.
+    assert components[0].WriteSMILESString() == "[H]c1c([H])c([H])c([H])c([H])c1[H]"
     assert components[1].MolecularMass == 18.02
     assert components[1].NumberOfAtoms == 3
     assert components[1].NumberOfBonds == 2
@@ -431,9 +433,11 @@ def test_DeriveMoleculeSmiles():
     benzene_water_cat.AtomsDict["O1"][1].FormalCharge = 0
     benzene_water_cat.AtomsDict["H9"][1].FormalCharge = 1
     benzene_water_cat.DeriveMoleculeSMILES()
+    # Aromatic benzene (see test_SplitMoleculeIntoComponents) also sorts after
+    # water in RDKit's canonical fragment order.
     assert (
         benzene_water_cat.AssociatedMoleculeSMILES
-        == "[H+].[H]C1=C([H])C([H])=C([H])C([H])=C1[H].[H]O[H]"
+        == "[H+].[H]O[H].[H]c1c([H])c([H])c([H])c([H])c1[H]"
     )
 
 

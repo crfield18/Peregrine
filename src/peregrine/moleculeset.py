@@ -1979,6 +1979,17 @@ class MoleculeSet:
         filter_failed_calc_soap_des: bool = True,
     ):
         idx = 0
+        if AtomicSymbols is None:
+            # DScribe rejects species=None. Use every element in the set (not
+            # per molecule, as Molecule.GetSOAPDescriptors would) because one
+            # shared SOAP object must give all molecules equal-length vectors.
+            AtomicSymbols = sorted(
+                {
+                    atomObj.AtomicSymbol
+                    for molObj in self.MoleculesDict.values()
+                    for atomObj in molObj.AtomsList
+                }
+            )
         soap = SOAP(
             species=AtomicSymbols,
             r_cut=RadiusCutOff,

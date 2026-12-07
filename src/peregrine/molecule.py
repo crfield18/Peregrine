@@ -6916,7 +6916,7 @@ cd $INPUT_DIR"""
         for atomObj in self.AtomsList:
             atomObj.Coordinates = atomObj.Coordinates - geometric_midpoint
         # Rotate molecule atom by atom
-        RotationMatrix = self._GeneralHelper_GetRotationMatrix(
+        RotationMatrix = _GeneralHelper_GetRotationMatrix(
             rotation_axis=RotationVector / np.linalg.norm(RotationVector),
             theta=RotationAngle,
         )
