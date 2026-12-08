@@ -7,8 +7,25 @@ name = "Peregrine"
 version = "1.0.0"
 description = "High-throughput computational chemistry workflows"
 requires-python = ">=3.12"
+
 dependencies = [
     "numpy",
+    "scipy",
+    "pandas",
+    "rdkit",
+    "ase",
+    "pyberny",
+    "dscribe",
+    "networkx",
+    "pyddx>=1",
+    "h5py",
+    "scikit-learn",
+    "kmedoids",
+    "torch",
+    # 1.7.x raises "incompatible with multiplicity" in test_ReadXYZFiles_MOBH.
+    "xyzgraph==1.6.16",
+    # The "polar" extra pulls in graph_longrange, which mace_polar needs.
+    "mace-torch[polar]",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -68,10 +85,8 @@ pyscf-dispersion = "*"
 
 [tool.pixi.pypi-dependencies]
 peregrine = { path = ".", editable = true }
-# 1.7.x raises "incompatible with multiplicity" in test_ReadXYZFiles_MOBH.
-xyzgraph = "==1.6.16"
-# The "polar" extra pulls in graph_longrange, which mace_polar needs.
-mace-torch = { version = "*", extras = ["polar"] }
+# xyzgraph and mace-torch come from [project].dependencies, which pixi reads
+# as PyPI dependencies too, so they are not repeated here.
 
 # Only the default feature, so the crest environment keeps using its own
 # conda-forge xtb. Prepending puts g-xTB ahead of any other xtb on PATH,
@@ -89,5 +104,17 @@ test = { cmd = "pytest -v -s", depends-on = ["install-gxtb"] }
 [tool.pixi.feature.crest.dependencies]
 crest = "*"
 
+# conda-forge only offers its CUDA pytorch builds to machines that declare
+# CUDA, so the default environment always gets the CPU build. A separate
+# environment keeps the default usable on macOS and CPU-only Linux, where
+# requiring CUDA would stop pixi installing at all.
+[tool.pixi.feature.cuda]
+platforms = ["linux-64"]
+system-requirements = { cuda = "12" }
+
+[tool.pixi.feature.cuda.dependencies]
+pytorch = { version = "*", build = "cuda*" }
+
 [tool.pixi.environments]
 crest = { features = ["crest"], no-default-feature = true }
+cuda = ["cuda"]
