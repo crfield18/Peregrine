@@ -33,10 +33,7 @@ or open a shell with the environment activated:
 ```
 pixi shell
 ```
-The default environment uses the CPU build of PyTorch. On Linux machines with an NVIDIA GPU (CUDA 12 or newer), use the `cuda` environment instead to get the CUDA build:
-```
-pixi run -e cuda python my_script.py
-```
+On Linux, `pixi install` picks the CUDA build of PyTorch when it finds an NVIDIA driver supporting CUDA 12 or newer, and the CPU build otherwise.
 
 ### Install g-xTB
 g-xTB is not on conda-forge, so it is downloaded from the [Grimme Lab GitHub](https://github.com/grimme-lab/g-xtb) release instead:

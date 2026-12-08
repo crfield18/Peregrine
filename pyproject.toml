@@ -33,7 +33,15 @@ packages = ["src/peregrine"]
 
 [tool.pixi.workspace]
 channels = ["conda-forge"]
-platforms = ["linux-64", "osx-arm64", "osx-64"]
+# conda-forge only offers CUDA pytorch builds when CUDA is declared, so a
+# plain "linux-64" always got the CPU build. pixi install tries the CUDA
+# variant first and falls back to the CPU one if no suitable driver is found.
+platforms = [
+    { name = "linux-64-cuda", platform = "linux-64", cuda = "12" },
+    { name = "linux-64-cpu", platform = "linux-64" },
+    "osx-arm64",
+    "osx-64",
+]
 
 [tool.pixi.dependencies]
 python = "3.12.*"
@@ -104,17 +112,9 @@ test = { cmd = "pytest -v -s", depends-on = ["install-gxtb"] }
 [tool.pixi.feature.crest.dependencies]
 crest = "*"
 
-# conda-forge only offers its CUDA pytorch builds to machines that declare
-# CUDA, so the default environment always gets the CPU build. A separate
-# environment keeps the default usable on macOS and CPU-only Linux, where
-# requiring CUDA would stop pixi installing at all.
-[tool.pixi.feature.cuda]
-platforms = ["linux-64"]
-system-requirements = { cuda = "12" }
-
-[tool.pixi.feature.cuda.dependencies]
-pytorch = { version = "*", build = "cuda*" }
+# Without this the CUDA variant could still settle on a CPU pytorch build.
+[tool.pixi.target.linux-64-cuda.dependencies]
+pytorch-gpu = "*"
 
 [tool.pixi.environments]
 crest = { features = ["crest"], no-default-feature = true }
-cuda = ["cuda"]
