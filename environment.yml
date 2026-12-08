@@ -33,9 +33,18 @@ dependencies:
   - geometric
   - ninja
   - h5py
+  - networkx
+  - pytorch
+  - psi4
+  - pyscf
+  - basis_set_exchange
+  - dftd3-python
+  - pyscf-dispersion
   - pip:
-    - xyzgraph
+    # 1.7.x raises "incompatible with multiplicity" in test_ReadXYZFiles_MOBH.
+    - xyzgraph==1.6.16
     - black
-    - pyddx
+    - pyddx>=1
     - meson
     - kmedoids
+    - mace-torch[polar]

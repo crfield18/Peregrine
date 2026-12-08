@@ -998,6 +998,10 @@ def _PySCFHelper_DefineAndRunCalculation(
     """
     if optimisation_max_steps is None:
         optimisation_max_steps = 100
+    # WritePySCFInput turns "-" into "_" so names match PYSCF_DFT_FUNCTIONS,
+    # but PySCF only recognises the dispersion suffix as "-d3bj": "wb97m_d3bj"
+    # is looked up in libxc as a functional and fails with a KeyError.
+    xc = method.replace("_d3bj", "-d3bj")
     if solvent_model is not None and solvent is not None:
         use_solvent_model = True
         solvent_model = solvent_model.upper()
@@ -1018,7 +1022,7 @@ metadata['Nuclear Repulsion Energy (Eh)'] = pyscfMolObj_calc.energy_nuc()
     # DFT Calculations
     elif calculation_type == "single point" and method_type == "DFT":
         pyscf_str = f"""pyscfMolObj_calc = dft.{restricted_str}(pyscfMolObj)
-pyscfMolObj_calc.xc = '{method}'
+pyscfMolObj_calc.xc = '{xc}'
 pyscfMolObj_calc.grids.level = {grid_density}
 pyscfMolObj_calc.grids.prune = {prune_grids}
 pyscfMolObj_calc.kernel()
@@ -1029,7 +1033,7 @@ metadata['Nuclear Repulsion Energy (Eh)'] = pyscfMolObj_calc.energy_nuc()
 """
     elif calculation_type == "opt" and method_type == "DFT":
         pyscf_str = f"""pyscfMolObj_calc = dft.{restricted_str}(pyscfMolObj)
-pyscfMolObj_calc.xc = '{method}'
+pyscfMolObj_calc.xc = '{xc}'
 pyscfMolObj_calc.grids.level = {grid_density}
 if {prune_grids}:
     pyscfMolObj_calc.grids.prune = dft.gen_grid.nwchem_prune
@@ -1039,7 +1043,7 @@ if {use_solvent_model}:
 pyscfMolObj_eq = optimise(pyscfMolObj_calc, maxsteps={optimisation_max_steps})
 metadata['Coordinates (A)'] = pyscfMolObj_eq.atom_coords(unit='Angstrom').tolist()
 pyscfMolObj_calc = dft.{restricted_str}(pyscfMolObj_eq)
-pyscfMolObj_calc.xc = '{method}'
+pyscfMolObj_calc.xc = '{xc}'
 pyscfMolObj_calc.grids.level = {grid_density}
 if {prune_grids}:
     pyscfMolObj_calc.grids.prune = dft.gen_grid.nwchem_prune
@@ -6916,7 +6920,7 @@ cd $INPUT_DIR"""
         for atomObj in self.AtomsList:
             atomObj.Coordinates = atomObj.Coordinates - geometric_midpoint
         # Rotate molecule atom by atom
-        RotationMatrix = self._GeneralHelper_GetRotationMatrix(
+        RotationMatrix = _GeneralHelper_GetRotationMatrix(
             rotation_axis=RotationVector / np.linalg.norm(RotationVector),
             theta=RotationAngle,
         )

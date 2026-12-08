@@ -14,24 +14,65 @@ However, experimental chemists typically lack the programming and computational 
 
 # Installation
 
-Python Version 3.12 and all packages are downloaded within the conda environment that must be called "chem-env". All packages are managed with __Miniforge__, works well across different platforms and has BSD 3-clause license, handy for commercial use.
+Python Version 3.12 and all packages can be installed in one of two ways. [__pixi__](https://pixi.sh) is the newer option: it reads the environment from `pyproject.toml`, pins every package in `pixi.lock` and also handles g-xTB and CREST. The original conda route with `environment.yml` is still supported. Both pixi and __Miniforge__ have BSD 3-clause licenses, handy for commercial use.
 
-## Installing Dependencies for chem-env, the python environment for Peregrine
+## Option 1: pixi
+
+### Installing Dependencies and Peregrine itself
+```
+pixi install
+```
+This downloads everything from conda-forge into a `.pixi` folder inside this repository and installs Peregrine in editable mode, so there is no separate `pip install -e .` step.
+
+### Use the pixi environment
+Run a single command inside the environment:
+```
+pixi run python my_script.py
+```
+or open a shell with the environment activated:
+```
+pixi shell
+```
+On Linux, `pixi install` picks the CUDA build of PyTorch when it finds an NVIDIA driver supporting CUDA 12 or newer, and the CPU build otherwise.
+
+### Install g-xTB
+g-xTB is not on conda-forge, so it is downloaded from the [Grimme Lab GitHub](https://github.com/grimme-lab/g-xtb) release instead:
+```
+pixi run install-gxtb
+```
+This puts the binary in `.pixi/gxtb/bin`, which the pixi environment adds to `PATH`. `pixi run test` runs it automatically if needed. Supported platforms are Linux x86_64 and macOS (arm64 and x86_64).
+
+### CREST
+CREST has its own environment, because the conda-forge `crest` package brings the conda-forge `xtb` with it:
+```
+pixi run -e crest crest --version
+```
+
+### Test to make sure Peregrine is correctly installed and working
+```
+pixi run test
+```
+
+## Option 2: conda
+
+All packages are downloaded within the conda environment that must be called "chem-env". All packages are managed with __Miniforge__, works well across different platforms.
+
+### Installing Dependencies for chem-env, the python environment for Peregrine
 ```
 conda env create -f environment.yml --name chem-env -y
 ```
 
-## Activate the conda environment
+### Activate the conda environment
 ```
 conda activate chem-env
 ```
 
-## Install Peregrine itself
+### Install Peregrine itself
 ```
 pip install -e .
-``` 
+```
 
-## Install the latest g-xTB release
+### Install the latest g-xTB release
 Download the latest release from the [Grimme Lab GitHub](https://github.com/grimme-lab/g-xtb). The files in the g-xTB release may flag the MacOS quarantine check. If this happens run:
 
 ```
@@ -41,7 +82,7 @@ chmod +x bin/*
 ./bin/xtb --version
 ```
 
-## Test to make sure Peregrine is correctly installed and working
+### Test to make sure Peregrine is correctly installed and working
 ```
 pytest -v -s
 ```

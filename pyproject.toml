@@ -7,9 +7,114 @@ name = "Peregrine"
 version = "1.0.0"
 description = "High-throughput computational chemistry workflows"
 requires-python = ">=3.12"
+
 dependencies = [
     "numpy",
+    "scipy",
+    "pandas",
+    "rdkit",
+    "ase",
+    "pyberny",
+    "dscribe",
+    "networkx",
+    "pyddx>=1",
+    "h5py",
+    "scikit-learn",
+    "kmedoids",
+    "torch",
+    # 1.7.x raises "incompatible with multiplicity" in test_ReadXYZFiles_MOBH.
+    "xyzgraph==1.6.16",
+    # The "polar" extra pulls in graph_longrange, which mace_polar needs.
+    "mace-torch[polar]",
 ]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/peregrine"]
+
+[tool.pixi.workspace]
+channels = ["conda-forge"]
+# conda-forge only offers CUDA pytorch builds when CUDA is declared, so a
+# plain "linux-64" always got the CPU build. pixi install tries the CUDA
+# variant first and falls back to the CPU one if no suitable driver is found.
+platforms = [
+    { name = "linux-64-cuda", platform = "linux-64", cuda = "12" },
+    { name = "linux-64-cpu", platform = "linux-64" },
+    "osx-arm64",
+    "osx-64",
+]
+
+[tool.pixi.dependencies]
+python = "3.12.*"
+matplotlib = "*"
+numpy = "*"
+pandas = "*"
+scipy = "*"
+rdkit = "*"
+ase = "*"
+qcelemental = "*"
+numba = "*"
+pyvista = "*"
+pyvistaqt = "*"
+pyqt = "*"
+scikit-learn = "*"
+openbabel = "*"
+tblite = "*"
+tblite-python = "*"
+pytest = "*"
+openpyxl = "*"
+plotly = "*"
+python-kaleido = "*"
+dscribe = "*"
+pyberny = "*"
+umap-learn = "*"
+geometric = "*"
+ninja = "*"
+meson = "*"
+black = "*"
+h5py = "*"
+kmedoids = "*"
+# An unconstrained solve falls back to 0.7.0; the old pip install gave 1.x.
+pyddx = ">=1"
+# Imported by peregrine but never listed in environment.yml.
+networkx = "*"
+pytorch = "*"
+# Not imported by peregrine itself: the Psi4 and PySCF job scripts it writes
+# import these, so they are needed to run those scripts from this environment.
+psi4 = "*"
+pyscf = "*"
+basis_set_exchange = "*"
+# Psi4 and PySCF both delegate D3 to these, and wb97m-d3bj is the default
+# Psi4 method, so the generated scripts fail without them.
+dftd3-python = "*"
+pyscf-dispersion = "*"
+# No xtb here on purpose. conda-forge xtb (6.8.0) has no g-xTB: it warns about
+# "--gxtb", runs GFN2-xTB instead and still exits 0, and inside this
+# environment it would be found ahead of the g-xTB build on PATH.
+
+[tool.pixi.pypi-dependencies]
+peregrine = { path = ".", editable = true }
+# xyzgraph and mace-torch come from [project].dependencies, which pixi reads
+# as PyPI dependencies too, so they are not repeated here.
+
+# Only the default feature, so the crest environment keeps using its own
+# conda-forge xtb. Prepending puts g-xTB ahead of any other xtb on PATH,
+# which is where Peregrine's binary finder looks first.
+[tool.pixi.activation.env]
+PATH = "$PIXI_PROJECT_ROOT/.pixi/gxtb/bin:$PATH"
+
+[tool.pixi.tasks]
+install-gxtb = "bash scripts/install-gxtb.sh"
+# Several tests run g-xTB, so make sure it is there first.
+test = { cmd = "pytest -v -s", depends-on = ["install-gxtb"] }
+
+# CREST gets its own environment because the conda-forge crest package
+# depends on conda-forge xtb, which must stay out of the default environment.
+[tool.pixi.feature.crest.dependencies]
+crest = "*"
+
+# Without this the CUDA variant could still settle on a CPU pytorch build.
+[tool.pixi.target.linux-64-cuda.dependencies]
+pytorch-gpu = "*"
+
+[tool.pixi.environments]
+crest = { features = ["crest"], no-default-feature = true }

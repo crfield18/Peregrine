@@ -1,22 +1,46 @@
-src/Peregrine/__pycache__/
-src/Peregrine/__pycache__/moleculeset.cpython-312.pyc
-tests/__pycache__/
-tests/__pycache__/test_moleculeset_ReadORCA6Output.cpython-312-pytest-9.0.3.pyc
-data/testing_data/ReadORCA6Outputs/CoIILig-S4_Gradient-Output
-data/testing_data/ReadORCA6Outputs/Cr*_Gradient-Output
-data/testing_data/ReadORCA6Outputs/Fe*_Gradient-Output
-data/testing_data/ReadORCA6Outputs/Mn*_Gradient-Output
 .vscode
-data/testing_data/ReadORCA6Outputs/CoIILig-S4_PBE0-def2-TZVP-Opt-Freq-DEFGRID3
-data/testing_data/ReadORCA6Outputs/Cr*
-data/testing_data/ReadORCA6Outputs/Fe*
-data/testing_data/ReadORCA6Outputs/Mn*
-data/testing_data/AtomicDescriptors/Cr*
-data/testing_data/AtomicDescriptors/Mn*
-data/testing_data/AtomicDescriptors/Fe*
-data/testing_data/AtomicDescriptors/CoIILig-S4_SOAP-5-2-2
-src/peregrine/__pycache__/molecule.cpython-312.pyc
 __pycache__/
 *.pyc
 .DS_Store
-data/testing_data/.DS_Store
+*.patch
+
+# Test outputs
+/data/testing_data/AtomicDescriptors/*/*.mol
+!/data/testing_data/AtomicDescriptors/CoIILig-S2_SOAP-5-2-2/BIHGEE-S4_opt0.mol
+
+/data/testing_data/ReadORCA6Outputs/*_Gradient-Output/*.mol
+!/data/testing_data/ReadORCA6Outputs/CoIILig-S2_Gradient-Output/BIHGEE-S4_opt0.mol
+!/data/testing_data/ReadORCA6Outputs/CoIILig-S2_Gradient-Output/YUDGUA02-S4_opt21.mol
+
+/data/testing_data/InitialTests/*.mol
+!/data/testing_data/InitialTests/BIHGEE-S4_opt0.mol
+!/data/testing_data/InitialTests/benzene.mol
+!/data/testing_data/InitialTests/water_cation.mol
+!/data/testing_data/InitialTests/water_triplet.mol
+
+# Pericyclic*.mol are hand-made inputs; the other .mol files are written by test_ReadXYZFile_BH9 from the .xyz files.
+/data/testing_data/TS/BH9/*.mol
+!/data/testing_data/TS/BH9/Pericyclic*.mol
+
+# test_ReadXYZFiles_MOBH splits MOBH35_geom.txt into these.
+/data/testing_data/TS/MOBH35/MOBH35_*
+!/data/testing_data/TS/MOBH35/MOBH35_geom.txt
+
+# Only the Psi4 .out and .meta.json files are read.
+/data/testing_data/Psi4Tests/**
+!/data/testing_data/Psi4Tests/**/
+!/data/testing_data/Psi4Tests/**/*.out
+!/data/testing_data/Psi4Tests/**/*.meta.json
+
+# Output-only folders
+/data/testing_data/PySCFTests/*
+!/data/testing_data/PySCFTests/.gitkeep
+/data/testing_data/tbliteTests/*
+!/data/testing_data/tbliteTests/.gitkeep
+
+# xtb scratch files, written to the working directory when tests run from the repo root.
+/charges
+/wbo
+/xtbrestart
+/xtbtopo.mol
+/timer.dat
