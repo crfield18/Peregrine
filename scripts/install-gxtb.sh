@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-# Download the g-xTB build of xtb into .pixi/gxtb. It is not on conda-forge
-# (conda-forge xtb has no --gxtb), so pixi cannot install it as a package.
-# Run through `pixi run install-gxtb`; pyproject.toml puts .pixi/gxtb/bin on PATH.
+# Download the g-xTB build of xtb. It is not on conda-forge (conda-forge xtb
+# has no --gxtb), so neither pixi nor conda can install it as a package.
+#   pixi run install-gxtb          -> .pixi/gxtb, which pyproject.toml puts on PATH
+#   bash scripts/install-gxtb.sh   -> .gxtb, for the conda setup; add .gxtb/bin to PATH
+# Set GXTB_DIR to install somewhere else. Peregrine skips any xtb whose path
+# contains "conda" or "miniforge", so do not put it inside a conda folder.
 set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 release=v2.0.1
 build=xtb-6.7.1-gxtb-140526
@@ -24,7 +29,13 @@ case "$(uname -s)-$(uname -m)" in
         exit 1 ;;
 esac
 
-dest="$PIXI_PROJECT_ROOT/.pixi/gxtb"
+if [ -n "${GXTB_DIR:-}" ]; then
+    dest="$GXTB_DIR"
+elif [ -n "${PIXI_PROJECT_ROOT:-}" ]; then
+    dest="$PIXI_PROJECT_ROOT/.pixi/gxtb"
+else
+    dest="$repo_root/.gxtb"
+fi
 # `pixi run test` calls this every time, so do nothing once this release is
 # in place. (pixi's own task caching cannot see files under .pixi.)
 if [ -x "$dest/bin/xtb" ] && [ "$(cat "$dest/RELEASE" 2>/dev/null)" = "$release" ]; then

@@ -48,5 +48,6 @@ __pycache__/
 # Environment files
 /.conda/
 /.pixi/
+/.gxtb/
 /envs/*
 !/envs/*.yml
