@@ -7434,14 +7434,30 @@ $end"""
     def OptimiseGeometry_UMA_bin(
         self,
         uma_env_path: str,
+        uma_model_path: str | None = None,
         uma_model: str = "uma-s-1p2p1",
         cpu_or_gpu: str = "cpu",
         fmax: float = 0.05,   # eV/Å
         max_steps: int = 300,
     ) -> dict:
+        """Optimise with UMA (fairchem) in a separate env.
+
+        uma_model_path given: load the checkpoint file uma_model_path/uma_model
+        (".pt" is added if missing). Otherwise uma_model is a registered fairchem
+        model name, downloaded from Hugging Face by fairchem.
+        """
         # TODO: save results to molecule object
         payload = self._BuildMLIPPayload(fmax, max_steps)
-        payload.update(model=uma_model, device=_MLIPDevice(cpu_or_gpu))
+        if uma_model_path is not None:
+            model = Path(uma_model_path).expanduser() / uma_model
+            if not model.is_file() and model.suffix != ".pt":
+                model = model.with_name(model.name + ".pt")
+            if not model.is_file():
+                raise FileNotFoundError(f"UMA checkpoint not found: {model}")
+            payload.update(model=str(model), model_is_file=True)
+        else:
+            payload.update(model=uma_model, model_is_file=False)
+        payload.update(device=_MLIPDevice(cpu_or_gpu))
         return _RunMLIPWorker("UMA", uma_env_path, _UMA_WORKER, payload)
 
     def OptimiseGeometry_OrbMol_bin(
@@ -8134,7 +8150,13 @@ atoms.calc = SevenNetCalculator(inp['model'], device=inp['device'])
 
 _UMA_WORKER = _MLIP_WORKER_HEAD + """
 from fairchem.core import FAIRChemCalculator, pretrained_mlip
-predictor = pretrained_mlip.get_predict_unit(inp['model'], device=inp['device'])
+if inp['model_is_file']:
+    # Local checkpoint. Loaded without isolated-atom reference energies, which
+    # fairchem only uses for single-atom systems.
+    from fairchem.core.units.mlip_unit import load_predict_unit
+    predictor = load_predict_unit(inp['model'], device=inp['device'])
+else:
+    predictor = pretrained_mlip.get_predict_unit(inp['model'], device=inp['device'])
 atoms.calc = FAIRChemCalculator(predictor, task_name='omol')
 """ + _MLIP_WORKER_TAIL
 

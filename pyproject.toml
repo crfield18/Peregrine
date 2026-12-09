@@ -105,6 +105,13 @@ PATH = "$PIXI_PROJECT_ROOT/.pixi/gxtb/bin:$PATH"
 
 [tool.pixi.tasks]
 install-gxtb = "bash scripts/install-gxtb.sh"
+# Registers this environment as the "peregrine" Jupyter kernel. Jupyter starts
+# the kernel's python directly, without pixi's activation, so PATH is saved
+# into the kernelspec; it already has g-xTB first because the task runs inside
+# the activated environment. Rerun after moving the repo.
+install-kernel = { cmd = 'python -m ipykernel install --user --name peregrine --display-name peregrine --env PATH "$PATH"', description = "Register the peregrine Jupyter kernel" }
+# One-off setup after cloning: pixi install --all && pixi run setup
+setup = { depends-on = ["install-gxtb", "install-kernel"], description = "Install g-xTB and the Jupyter kernel" }
 # Several tests run g-xTB, so make sure it is there first.
 test = { cmd = "pytest -v -s", depends-on = ["install-gxtb"] }
 

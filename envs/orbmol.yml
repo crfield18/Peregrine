@@ -5,8 +5,11 @@ channels:
   - conda-forge
 dependencies:
   - python=3.12
+  - libcxx
   - pip
   - pip:
       # Peregrine's OrbMol worker uses the 0.5.x API (forcefield.calculator,
       # a pretrained loader that returns only the model). 0.6 moved both.
       - orb-models>=0.5.5,<0.6
+      # Converts the Hugging Face .safetensors weights into the .ckpt orb-models loads.
+      - safetensors
