@@ -7404,6 +7404,16 @@ $end"""
             os.rmdir(workdir)
         return self
 
+    def _BuildMLIPPayload(self, fmax: float, max_steps: int) -> dict:
+        return {
+            "symbols": [atom.AtomicSymbol for atom in self.AtomsList],
+            "positions": [[float(x) for x in atom.Coordinates] for atom in self.AtomsList],
+            "charge": int(self.FormalCharge),
+            "multiplicity": int(self.Multiplicity),
+            "fmax": float(fmax),
+            "max_steps": int(max_steps),
+        }
+
     def OptimiseGeometry_7net_bin(
         self,
         sevennet_env_path: str,
@@ -7412,50 +7422,14 @@ $end"""
         cpu_or_gpu: str = "cpu",
         fmax: float = 0.05,   # eV/Å
         max_steps: int = 300,
-    ):
-        # TODO: scrape results and save to molecule object from output
-        sevennet_env_path = str(sevennet_env_path)
-        if sevennet_env_path[-1] != "/":
-            sevennet_env_path += "/"
-        sevennet_env_path = f"{sevennet_env_path}bin/python"
-
-        result = subprocess.run(
-            [
-                sevennet_env_path, "-c",
-                "from sevenn.calculator import SevenNetCalculator;"
-                "from ase import Atoms as aseAtoms;"
-                "from pathlib import Path;"
-                "import numpy as np;"
-                "from ase.optimize import BFGS;"
-                "import json;"
-                f"model = Path({sevennet_model_path!r}) / {sevennet_model!r};"
-                "assert model.is_file(), f'Checkpoint not found: {model}';"
-                f"calc = SevenNetCalculator(str(model), device={cpu_or_gpu!r});"
-                f"ASEMolecule = aseAtoms(symbols={[atomObj.AtomicSymbol for atomObj in self.AtomsList]!r},positions={[tuple(atomObj.Coordinates) for atomObj in self.AtomsList]!r},pbc=False,);"
-                f"ASEMolecule.info['charge'] = {int(self.FormalCharge)};"
-                f"ASEMolecule.info['spin'] = {int(self.Multiplicity)};"
-                f"ASEMolecule.info['spin_multiplicity'] = {int(self.Multiplicity)};"
-                "ASEMolecule.calc = calc;"
-                "initial_energy = float(ASEMolecule.get_potential_energy());"
-                "opt = BFGS(ASEMolecule, logfile=None);"
-                f"converged = opt.run(fmax={float(fmax)!r}, steps={int(max_steps)!r});"
-                "forces = ASEMolecule.get_forces();"
-                "result = {"
-                "    'converged': bool(converged),"
-                "    'steps': int(opt.get_number_of_steps()),"
-                "    'initial_energy_eV': initial_energy,"
-                "    'final_energy_eV': float(ASEMolecule.get_potential_energy()),"
-                "    'max_force_eV_per_A': float(np.linalg.norm(forces, axis=1).max()),"
-                "    'positions_A': ASEMolecule.get_positions().tolist(),"
-                "};"
-                "print('PEREGRINE_RESULT=' + json.dumps(result, allow_nan=False));",
-            ],
-            capture_output=True,
-            text=True,
-        )
-        if result.returncode != 0:
-            raise RuntimeError(f"SevenNet worker failed:\n{result.stderr}")
-        print(result.stdout)
+    ) -> dict:
+        # TODO: save results to molecule object
+        model = Path(sevennet_model_path).expanduser() / sevennet_model
+        if not model.is_file():
+            raise FileNotFoundError(f"SevenNet checkpoint not found: {model}")
+        payload = self._BuildMLIPPayload(fmax, max_steps)
+        payload.update(model=str(model), device=_MLIPDevice(cpu_or_gpu))
+        return _RunMLIPWorker("SevenNet", sevennet_env_path, _SEVENNET_WORKER, payload)
 
     def OptimiseGeometry_UMA_bin(
         self,
@@ -7464,47 +7438,11 @@ $end"""
         cpu_or_gpu: str = "cpu",
         fmax: float = 0.05,   # eV/Å
         max_steps: int = 300,
-    ):
-        # TODO: scrape results and save to molecule object from output
-        uma_env_path = str(uma_env_path)
-        if uma_env_path[-1] != "/":
-            uma_env_path += "/"
-        uma_env_path = f"{uma_env_path}bin/python"
-        result = subprocess.run(
-            [
-                uma_env_path, "-c",
-                "from fairchem.core import FAIRChemCalculator, pretrained_mlip;"
-                "from ase import Atoms as aseAtoms;"
-                "from pathlib import Path;"
-                "import numpy as np;"
-                "from ase.optimize import BFGS;"
-                "import json;"
-                f"predictor = pretrained_mlip.get_predict_unit({uma_model!r}, device={cpu_or_gpu!r});"
-                f"ASEMolecule = aseAtoms(symbols={[atomObj.AtomicSymbol for atomObj in self.AtomsList]!r},positions={[tuple(atomObj.Coordinates) for atomObj in self.AtomsList]!r},pbc=False,);"
-                f"ASEMolecule.info['charge'] = {int(self.FormalCharge)};"
-                f"ASEMolecule.info['spin'] = {int(self.Multiplicity)};"
-                f"ASEMolecule.info['spin_multiplicity'] = {int(self.Multiplicity)};"
-                "ASEMolecule.calc = FAIRChemCalculator(predictor, task_name='omol');"
-                "initial_energy = float(ASEMolecule.get_potential_energy());"
-                "opt = BFGS(ASEMolecule, logfile=None);"
-                f"converged = opt.run(fmax={float(fmax)!r}, steps={int(max_steps)!r});"
-                "forces = ASEMolecule.get_forces();"
-                "result = {"
-                "    'converged': bool(converged),"
-                "    'steps': int(opt.get_number_of_steps()),"
-                "    'initial_energy_eV': initial_energy,"
-                "    'final_energy_eV': float(ASEMolecule.get_potential_energy()),"
-                "    'max_force_eV_per_A': float(np.linalg.norm(forces, axis=1).max()),"
-                "    'positions_A': ASEMolecule.get_positions().tolist(),"
-                "};"
-                "print('PEREGRINE_RESULT=' + json.dumps(result, allow_nan=False));",
-            ],
-            capture_output=True,
-            text=True,
-        )
-        if result.returncode != 0:
-            raise RuntimeError(f"SevenNet worker failed:\n{result.stderr}")
-        print(result.stdout)
+    ) -> dict:
+        # TODO: save results to molecule object
+        payload = self._BuildMLIPPayload(fmax, max_steps)
+        payload.update(model=uma_model, device=_MLIPDevice(cpu_or_gpu))
+        return _RunMLIPWorker("UMA", uma_env_path, _UMA_WORKER, payload)
 
     def OptimiseGeometry_OrbMol_bin(
         self,
@@ -7514,55 +7452,16 @@ $end"""
         cpu_or_gpu: str = "cpu",
         fmax: float = 0.05,  # eV/Å
         max_steps: int = 300,
-    ):
-        # TODO: scrape results and save to molecule object from output
-        python = Path(orbmol_env_path).expanduser() / "bin" / "python"
+    ) -> dict:
+        # TODO: save results to molecule object
         model = Path(orbmol_model_path).expanduser() / orbmol_model
-        if not python.is_file():
-            raise FileNotFoundError(f"OrbMol interpreter not found: {python}")
         if not model.is_file():
             raise FileNotFoundError(f"OrbMol checkpoint not found: {model}")
         if model.suffix == ".safetensors":
             raise ValueError("Convert the safetensors weights to a PyTorch .ckpt first.")
-
-        symbols = [atom.AtomicSymbol for atom in self.AtomsList]
-        positions = [[float(x) for x in atom.Coordinates] for atom in self.AtomsList]
-
-        result = subprocess.run(
-            [
-                str(python), "-c",
-                "import json;"
-                "import numpy as np;"
-                "from ase import Atoms as aseAtoms;"
-                "from ase.optimize import BFGS;"
-                "from orb_models.forcefield import pretrained;"
-                "from orb_models.forcefield.calculator import ORBCalculator;"
-                f"model = pretrained.orb_v3_conservative_omol(weights_path={str(model)!r}, "
-                f"device={cpu_or_gpu!r}, precision='float32-highest', compile=False);"
-                f"atoms = aseAtoms(symbols={symbols!r}, positions={positions!r}, pbc=False);"
-                f"atoms.info.update(charge={int(self.FormalCharge)}, spin={int(self.Multiplicity)});"
-                f"atoms.calc = ORBCalculator(model, device={cpu_or_gpu!r}, conservative=True);"
-                "initial_energy = float(atoms.get_potential_energy());"
-                "opt = BFGS(atoms, logfile=None);"
-                f"converged = opt.run(fmax={float(fmax)!r}, steps={int(max_steps)!r});"
-                "forces = atoms.get_forces();"
-                "result = {"
-                "    'converged': bool(converged),"
-                "    'steps': int(opt.get_number_of_steps()),"
-                "    'initial_energy_eV': initial_energy,"
-                "    'final_energy_eV': float(atoms.get_potential_energy()),"
-                "    'max_force_eV_per_A': float(np.linalg.norm(forces, axis=1).max()),"
-                "    'positions_A': atoms.get_positions().tolist(),"
-                "    'forces_eV_per_A': forces.tolist(),"
-                "};"
-                "print('PEREGRINE_RESULT=' + json.dumps(result, allow_nan=False));",
-            ],
-            capture_output=True,
-            text=True,
-        )
-        if result.returncode != 0:
-            raise RuntimeError(f"OrbMol worker failed:\n{result.stderr}")
-        print(result.stdout)
+        payload = self._BuildMLIPPayload(fmax, max_steps)
+        payload.update(model=str(model), device=_MLIPDevice(cpu_or_gpu))
+        return _RunMLIPWorker("OrbMol", orbmol_env_path, _ORBMOL_WORKER, payload)
 
     def CalculateBondLengthPES(
         self,
@@ -8192,3 +8091,103 @@ $end"""
         optimise_TS: bool = False,
     ) -> list["Molecule"]:
         pass
+
+
+# ---------------------------------------------------------------------------
+# MLIP workers: each runs in its own python env via subprocess.
+# Inputs go in as JSON on stdin; the result comes back as one
+# "PEREGRINE_RESULT=<json>" line on stdout.
+# ---------------------------------------------------------------------------
+
+_MLIP_WORKER_HEAD = """
+import json, sys
+import numpy as np
+from ase import Atoms as aseAtoms
+from ase.optimize import BFGS
+inp = json.load(sys.stdin)
+atoms = aseAtoms(symbols=inp['symbols'], positions=inp['positions'], pbc=False)
+atoms.info['charge'] = inp['charge']
+atoms.info['spin'] = inp['multiplicity']
+"""
+
+_MLIP_WORKER_TAIL = """
+initial_energy = float(atoms.get_potential_energy())
+opt = BFGS(atoms, logfile=None)
+converged = opt.run(fmax=inp['fmax'], steps=inp['max_steps'])
+forces = atoms.get_forces()
+result = {
+    'converged': bool(converged),
+    'steps': int(opt.get_number_of_steps()),
+    'initial_energy_eV': initial_energy,
+    'final_energy_eV': float(atoms.get_potential_energy()),
+    'max_force_eV_per_A': float(np.linalg.norm(forces, axis=1).max()),
+    'positions_A': atoms.get_positions().tolist(),
+    'forces_eV_per_A': forces.tolist(),
+}
+print('PEREGRINE_RESULT=' + json.dumps(result, allow_nan=False))
+"""
+
+_SEVENNET_WORKER = _MLIP_WORKER_HEAD + """
+from sevenn.calculator import SevenNetCalculator
+atoms.calc = SevenNetCalculator(inp['model'], device=inp['device'])
+""" + _MLIP_WORKER_TAIL
+
+_UMA_WORKER = _MLIP_WORKER_HEAD + """
+from fairchem.core import FAIRChemCalculator, pretrained_mlip
+predictor = pretrained_mlip.get_predict_unit(inp['model'], device=inp['device'])
+atoms.calc = FAIRChemCalculator(predictor, task_name='omol')
+""" + _MLIP_WORKER_TAIL
+
+_ORBMOL_WORKER = _MLIP_WORKER_HEAD + """
+from orb_models.forcefield import pretrained
+from orb_models.forcefield.calculator import ORBCalculator
+model = pretrained.orb_v3_conservative_omol(
+    weights_path=inp['model'], device=inp['device'],
+    precision='float32-highest', compile=False,
+)
+atoms.calc = ORBCalculator(model, device=inp['device'], conservative=True)
+""" + _MLIP_WORKER_TAIL
+
+# Variables from the parent process (e.g. a Jupyter kernel) that break a
+# python in a different env. Jupyter sets MPLBACKEND to matplotlib_inline,
+# which the worker env doesn't have, so `import matplotlib` (done by fairchem)
+# fails.
+_MLIP_ENV_DROP = ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "MPLBACKEND")
+
+
+def _MLIPDevice(cpu_or_gpu: str) -> str:
+    device = {"cpu": "cpu", "gpu": "cuda", "cuda": "cuda"}.get(str(cpu_or_gpu).lower())
+    if device is None:
+        raise ValueError(f"cpu_or_gpu must be 'cpu' or 'gpu', got {cpu_or_gpu!r}")
+    return device
+
+
+def _MLIPPython(env_path) -> Path:
+    """Accept an env directory (conda or pixi) or a python executable."""
+    p = Path(env_path).expanduser()
+    if p.is_file():
+        return p
+    for candidate in (p / "bin" / "python", p / "python.exe"):
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError(f"No python interpreter found in env: {p}")
+
+
+def _RunMLIPWorker(name: str, env_path, script: str, payload: dict, timeout=None) -> dict:
+    env = {k: v for k, v in os.environ.items() if k not in _MLIP_ENV_DROP}
+    env["MPLBACKEND"] = "Agg"
+    env["PYTHONNOUSERSITE"] = "1"
+    proc = subprocess.run(
+        [str(_MLIPPython(env_path)), "-c", script],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=timeout,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"{name} worker failed (exit {proc.returncode}):\n{proc.stderr}")
+    for line in reversed(proc.stdout.splitlines()):
+        if line.startswith("PEREGRINE_RESULT="):
+            return json.loads(line.split("=", 1)[1])
+    raise RuntimeError(f"{name} worker returned no result.\nstdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
