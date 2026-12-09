@@ -7401,6 +7401,113 @@ $end"""
             os.rmdir(workdir)
         return self
 
+    def OptimiseGeometry_7net_bin(
+        self,
+        sevennet_conda_env_path: str,
+        sevennet_model_path: str,
+        sevennet_model: str = "checkpoint_7net_nano_4.5.pth",
+        cpu_or_gpu: str = "cpu",
+        fmax: float = 0.05,   # eV/Å
+        max_steps: int = 300,
+    ):
+        # TODO: scrape results and save to molecule object from output
+        sevennet_conda_env_path = str(sevennet_conda_env_path)
+        if sevennet_conda_env_path[-1] != "/":
+            sevennet_conda_env_path += "/"
+        sevennet_conda_env_path = f"{sevennet_conda_env_path}bin/python"
+
+        result = subprocess.run(
+            [
+                sevennet_conda_env_path, "-c",
+                "from sevenn.calculator import SevenNetCalculator;"
+                "from ase import Atoms as aseAtoms;"
+                "from pathlib import Path;"
+                "import numpy as np;"
+                "from ase.optimize import BFGS;"
+                "import json;"
+                f"model = Path({sevennet_model_path!r}) / {sevennet_model!r};"
+                "assert model.is_file(), f'Checkpoint not found: {model}';"
+                f"calc = SevenNetCalculator(str(model), device={cpu_or_gpu!r});"
+                f"ASEMolecule = aseAtoms(symbols={[atomObj.AtomicSymbol for atomObj in self.AtomsList]!r},positions={[tuple(atomObj.Coordinates) for atomObj in self.AtomsList]!r},pbc=False,);"
+                f"ASEMolecule.info['charge'] = {int(self.FormalCharge)};"
+                f"ASEMolecule.info['spin'] = {int(self.Multiplicity)};"
+                f"ASEMolecule.info['spin_multiplicity'] = {int(self.Multiplicity)};"
+                "ASEMolecule.calc = calc;"
+                "initial_energy = float(ASEMolecule.get_potential_energy());"
+                "opt = BFGS(ASEMolecule, logfile=None);"
+                f"converged = opt.run(fmax={float(fmax)!r}, steps={int(max_steps)!r});"
+                "forces = ASEMolecule.get_forces();"
+                "result = {"
+                "    'converged': bool(converged),"
+                "    'steps': int(opt.get_number_of_steps()),"
+                "    'initial_energy_eV': initial_energy,"
+                "    'final_energy_eV': float(ASEMolecule.get_potential_energy()),"
+                "    'max_force_eV_per_A': float(np.linalg.norm(forces, axis=1).max()),"
+                "    'positions_A': ASEMolecule.get_positions().tolist(),"
+                "};"
+                "print('PEREGRINE_RESULT=' + json.dumps(result, allow_nan=False));",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f"SevenNet worker failed:\n{result.stderr}")
+        print(result.stdout)
+
+    def OptimiseGeometry_UMA_bin(
+        self,
+        uma_conda_env_path: str,
+        uma_model: str = "uma-s-1p2p1",
+        cpu_or_gpu: str = "cpu",
+        fmax: float = 0.05,   # eV/Å
+        max_steps: int = 300,
+    ):
+        # TODO: scrape results and save to molecule object from output
+        uma_conda_env_path = str(uma_conda_env_path)
+        if uma_conda_env_path[-1] != "/":
+            uma_conda_env_path += "/"
+        uma_conda_env_path = f"{uma_conda_env_path}bin/python"
+        result = subprocess.run(
+            [
+                uma_conda_env_path, "-c",
+                "from fairchem.core import FAIRChemCalculator, pretrained_mlip;"
+                "from ase import Atoms as aseAtoms;"
+                "from pathlib import Path;"
+                "import numpy as np;"
+                "from ase.optimize import BFGS;"
+                "import json;"
+                f"predictor = pretrained_mlip.get_predict_unit({uma_model!r}, device={cpu_or_gpu!r});"
+                f"ASEMolecule = aseAtoms(symbols={[atomObj.AtomicSymbol for atomObj in self.AtomsList]!r},positions={[tuple(atomObj.Coordinates) for atomObj in self.AtomsList]!r},pbc=False,);"
+                f"ASEMolecule.info['charge'] = {int(self.FormalCharge)};"
+                f"ASEMolecule.info['spin'] = {int(self.Multiplicity)};"
+                f"ASEMolecule.info['spin_multiplicity'] = {int(self.Multiplicity)};"
+                "ASEMolecule.calc = FAIRChemCalculator(predictor, task_name='omol');"
+                "initial_energy = float(ASEMolecule.get_potential_energy());"
+                "opt = BFGS(ASEMolecule, logfile=None);"
+                f"converged = opt.run(fmax={float(fmax)!r}, steps={int(max_steps)!r});"
+                "forces = ASEMolecule.get_forces();"
+                "result = {"
+                "    'converged': bool(converged),"
+                "    'steps': int(opt.get_number_of_steps()),"
+                "    'initial_energy_eV': initial_energy,"
+                "    'final_energy_eV': float(ASEMolecule.get_potential_energy()),"
+                "    'max_force_eV_per_A': float(np.linalg.norm(forces, axis=1).max()),"
+                "    'positions_A': ASEMolecule.get_positions().tolist(),"
+                "};"
+                "print('PEREGRINE_RESULT=' + json.dumps(result, allow_nan=False));",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f"SevenNet worker failed:\n{result.stderr}")
+        print(result.stdout)
+
+    def OptimiseGeometry_OrbMol_bin(
+        self,
+    ):
+        pass
+
     def CalculateBondLengthPES(
         self,
         PES_BondLengths: list[float],
