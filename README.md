@@ -107,6 +107,12 @@ conda activate chem-env
 pip install -e .
 ```
 
+### Register the Jupyter kernel
+```
+bash scripts/install-conda-kernel.sh
+```
+This adds a "peregrine (conda)" kernel that runs chem-env, next to the pixi "peregrine" kernel. Rerun it after recreating the environment.
+
 ### Install the latest g-xTB release
 Download the latest release from the [Grimme Lab GitHub](https://github.com/grimme-lab/g-xtb). The files in the g-xTB release may flag the MacOS quarantine check. If this happens run:
 
