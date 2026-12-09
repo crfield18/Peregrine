@@ -96,7 +96,7 @@ bash scripts/install-gxtb.sh
 ```
 This puts the binary in `.gxtb/bin` and checks the download against a pinned checksum. Peregrine finds `xtb` on `PATH`, so add it to chem-env's activation (with chem-env active):
 ```
-mkdir -p "$CONDA_PREFIX/etc/conda/activate.d"
+sudo mkdir -p "$CONDA_PREFIX/etc/conda/activate.d"
 echo "export PATH=\"$PWD/.gxtb/bin:\$PATH\"" > "$CONDA_PREFIX/etc/conda/activate.d/gxtb.sh"
 conda activate chem-env
 ```
