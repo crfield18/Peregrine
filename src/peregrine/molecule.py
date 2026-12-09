@@ -7505,8 +7505,61 @@ $end"""
 
     def OptimiseGeometry_OrbMol_bin(
         self,
+        orbmol_conda_env_path: str,
+        orbmol_model_path: str,
+        orbmol_model: str = "orb-v3-conservative-omol-20250820.ckpt",
+        cpu_or_gpu: str = "cpu",
+        fmax: float = 0.05,  # eV/Å
+        max_steps: int = 300,
     ):
-        pass
+        # TODO: scrape results and save to molecule object from output
+        python = Path(orbmol_conda_env_path).expanduser() / "bin" / "python"
+        model = Path(orbmol_model_path).expanduser() / orbmol_model
+        if not python.is_file():
+            raise FileNotFoundError(f"OrbMol interpreter not found: {python}")
+        if not model.is_file():
+            raise FileNotFoundError(f"OrbMol checkpoint not found: {model}")
+        if model.suffix == ".safetensors":
+            raise ValueError("Convert the safetensors weights to a PyTorch .ckpt first.")
+
+        symbols = [atom.AtomicSymbol for atom in self.AtomsList]
+        positions = [[float(x) for x in atom.Coordinates] for atom in self.AtomsList]
+
+        result = subprocess.run(
+            [
+                str(python), "-c",
+                "import json;"
+                "import numpy as np;"
+                "from ase import Atoms as aseAtoms;"
+                "from ase.optimize import BFGS;"
+                "from orb_models.forcefield import pretrained;"
+                "from orb_models.forcefield.calculator import ORBCalculator;"
+                f"model = pretrained.orb_v3_conservative_omol(weights_path={str(model)!r}, "
+                f"device={cpu_or_gpu!r}, precision='float32-highest', compile=False);"
+                f"atoms = aseAtoms(symbols={symbols!r}, positions={positions!r}, pbc=False);"
+                f"atoms.info.update(charge={int(self.FormalCharge)}, spin={int(self.Multiplicity)});"
+                f"atoms.calc = ORBCalculator(model, device={cpu_or_gpu!r}, conservative=True);"
+                "initial_energy = float(atoms.get_potential_energy());"
+                "opt = BFGS(atoms, logfile=None);"
+                f"converged = opt.run(fmax={float(fmax)!r}, steps={int(max_steps)!r});"
+                "forces = atoms.get_forces();"
+                "result = {"
+                "    'converged': bool(converged),"
+                "    'steps': int(opt.get_number_of_steps()),"
+                "    'initial_energy_eV': initial_energy,"
+                "    'final_energy_eV': float(atoms.get_potential_energy()),"
+                "    'max_force_eV_per_A': float(np.linalg.norm(forces, axis=1).max()),"
+                "    'positions_A': atoms.get_positions().tolist(),"
+                "    'forces_eV_per_A': forces.tolist(),"
+                "};"
+                "print('PEREGRINE_RESULT=' + json.dumps(result, allow_nan=False));",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f"OrbMol worker failed:\n{result.stderr}")
+        print(result.stdout)
 
     def CalculateBondLengthPES(
         self,

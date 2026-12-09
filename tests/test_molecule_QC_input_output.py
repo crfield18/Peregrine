@@ -292,7 +292,5 @@ def test_read_Psi4_UKS_output():
     assert water_triplet.calculation_method == "uhf wb97m-d3bj"
 
 
-def test_
-# TODO: Test Psi4 input and output
 # TODO: Test CREST input and output
 # TODO: Test xTB input and output
