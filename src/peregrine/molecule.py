@@ -3213,13 +3213,21 @@ class Molecule:
             )
 
         # Bond vectors along the chain 1 -> 2 -> 3 -> 4
-        b_2_1 = self.AtomsList[atomIdx2].Coordinates - self.AtomsList[atomIdx1].Coordinates
-        b_3_2 = self.AtomsList[atomIdx3].Coordinates - self.AtomsList[atomIdx2].Coordinates
-        b_4_3 = self.AtomsList[atomIdx4].Coordinates - self.AtomsList[atomIdx3].Coordinates
+        b_2_1 = (
+            self.AtomsList[atomIdx2].Coordinates - self.AtomsList[atomIdx1].Coordinates
+        )
+        b_3_2 = (
+            self.AtomsList[atomIdx3].Coordinates - self.AtomsList[atomIdx2].Coordinates
+        )
+        b_4_3 = (
+            self.AtomsList[atomIdx4].Coordinates - self.AtomsList[atomIdx3].Coordinates
+        )
 
         b_3_2_norm = np.linalg.norm(b_3_2)
         if b_3_2_norm == 0:
-            raise ValueError(f"Torsional angle undefined: central atoms {atomIdx2} and {atomIdx3} at same location")
+            raise ValueError(
+                f"Torsional angle undefined: central atoms {atomIdx2} and {atomIdx3} at same location"
+            )
 
         # Normals to the planes (1, 2, 3) and (2, 3, 4)
         n1 = np.cross(b_2_1, b_3_2)
@@ -4894,7 +4902,7 @@ with open(Path(__file__).parent / '{self.Identifier}.mol', 'w') as f:
     f.write(molObj.WriteMolString())
     f.close()"""
 
-        time = _GeneralHelper_MinutesToHHMMSS(int(round(time_limit/60, 0)) + 2)
+        time = _GeneralHelper_MinutesToHHMMSS(int(round(time_limit / 60, 0)) + 2)
         xtb_sh_str = f"""#!/bin/bash
 #SBATCH --job-name={self.Identifier}
 #SBATCH --nodes=1
@@ -4905,7 +4913,7 @@ with open(Path(__file__).parent / '{self.Identifier}.mol', 'w') as f:
 """
         if HPC_partition is not None:
             xtb_sh_str += f"#SBATCH --partition={HPC_partition}\n\n"
-        xtb_sh_str +=f"""INPUT_DIR=$(pwd)
+        xtb_sh_str += f"""INPUT_DIR=$(pwd)
 SCRATCH_DIR={scratch_dir}$SLURM_JOB_ID
 mkdir -p $SCRATCH_DIR
 cd $SCRATCH_DIR
@@ -7551,13 +7559,13 @@ $end"""
             molObj.Identifier = f"{molObj.Identifier}_PES{idx}"
             molObj.AtomsList[atomIdx1].Coordinates = (
                 _GeneralHelper_GetRotationMatrix(
-                    rotation_axis=rot_axis, theta=-bond_angle/2
+                    rotation_axis=rot_axis, theta=-bond_angle / 2
                 )
                 @ base_coordinates_1
             )
             molObj.AtomsList[atomIdx3].Coordinates = (
                 _GeneralHelper_GetRotationMatrix(
-                    rotation_axis=rot_axis, theta=bond_angle/2
+                    rotation_axis=rot_axis, theta=bond_angle / 2
                 )
                 @ base_coordinates_3
             )
@@ -7567,7 +7575,7 @@ $end"""
                     optimise_geometry=True,
                     xtb_method=optimisation_method,
                     xtb_binary_path=xtb_binary_path,
-                    fixed_atoms=[atomIdx1, atomIdx2, atomIdx3]
+                    fixed_atoms=[atomIdx1, atomIdx2, atomIdx3],
                 )
             molObj.OptimiseGeometry_xTB_bin(
                 optimise_geometry=False,
@@ -7650,7 +7658,9 @@ $end"""
             Displacement=displacement,
         )
         # Define Torsional rotation vector as atomIdx2 to atomIdx3
-        rot_vector = self.AtomsList[atomIdx3].Coordinates - self.AtomsList[atomIdx2].Coordinates
+        rot_vector = (
+            self.AtomsList[atomIdx3].Coordinates - self.AtomsList[atomIdx2].Coordinates
+        )
         rot_vector = rot_vector / np.linalg.norm(rot_vector)
         # Get current torsional angle
         current_torsional_angle = self.GetTorsionalAngle(
@@ -7677,9 +7687,13 @@ $end"""
         og_identifier = self.Identifier
         for idx, theta in enumerate(PES_angles_array_1):
             new_theta = theta - prev_theta
-            rot_mat = _GeneralHelper_GetRotationMatrix(rotation_axis=rot_vector, theta=new_theta)
+            rot_mat = _GeneralHelper_GetRotationMatrix(
+                rotation_axis=rot_vector, theta=new_theta
+            )
             prev_theta = theta
-            molObj.AtomsList[atomIdx4].Coordinates = rot_mat @ molObj.AtomsList[atomIdx4].Coordinates
+            molObj.AtomsList[atomIdx4].Coordinates = (
+                rot_mat @ molObj.AtomsList[atomIdx4].Coordinates
+            )
             molObj.OptimiseGeometry_UFF(
                 fixed_atoms=[atomIdx1, atomIdx2, atomIdx3, atomIdx4],
             )
@@ -7703,9 +7717,13 @@ $end"""
         molObj = deepcopy(self)
         for idx, theta in enumerate(PES_angles_array_2):
             new_theta = theta - prev_theta
-            rot_mat = _GeneralHelper_GetRotationMatrix(rotation_axis=rot_vector, theta=new_theta)
+            rot_mat = _GeneralHelper_GetRotationMatrix(
+                rotation_axis=rot_vector, theta=new_theta
+            )
             prev_theta = theta
-            molObj.AtomsList[atomIdx4].Coordinates = rot_mat @ molObj.AtomsList[atomIdx4].Coordinates
+            molObj.AtomsList[atomIdx4].Coordinates = (
+                rot_mat @ molObj.AtomsList[atomIdx4].Coordinates
+            )
             molObj.OptimiseGeometry_UFF(
                 fixed_atoms=[atomIdx1, atomIdx2, atomIdx3, atomIdx4],
             )
@@ -7726,7 +7744,7 @@ $end"""
             new_molObj.Identifier = f"{og_identifier}_PES{idx}"
             molObjs.append(deepcopy(new_molObj))
         return molObjs
-        
+
     def OptimiseGeometry_tblite(
         self,
         solvent_model: str | None = None,
