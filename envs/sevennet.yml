@@ -1,0 +1,10 @@
+# SevenNet, for Molecule.OptimiseGeometry_7net_bin.
+# Create with: bash scripts/create-conda-envs.sh sevennet
+name: sevennet-env
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - sevenn

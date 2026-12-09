@@ -47,6 +47,41 @@ CREST has its own environment, because the conda-forge `crest` package brings th
 ```
 pixi run -e crest crest --version
 ```
+To run CREST jobs from SLURM scripts written by `WriteCRESTInput`, activate the environments with `pixi shell-hook`:
+```python
+manifest = "--manifest-path /path/to/Peregrine/pyproject.toml"
+ms.WriteCRESTInput(
+    crest_file_directory=Path("crest_runs"),
+    activate_CREST=f'eval "$(pixi shell-hook -e crest {manifest})"',
+    # Only used with runtype="dynamics", to switch back to Peregrine afterwards.
+    activate_peregrine=f'eval "$(pixi shell-hook {manifest})"',
+)
+```
+
+### Machine-learned potentials (SevenNet, UMA, OrbMol)
+Each potential has its own environment, because their dependencies clash with each other and with Peregrine's. `pixi install` only installs the default environment, so install the ones you need:
+```
+pixi install -e sevennet -e uma -e orbmol
+```
+or everything at once with `pixi install --all`. These environments are available on Linux and Apple-silicon macOS.
+
+The UMA weights are gated: accept the licence for `facebook/UMA` on Hugging Face, then log in once with `pixi run -e uma hf auth login`.
+
+Pass each environment's folder to the matching method:
+```python
+envs = Path("/path/to/Peregrine/.pixi/envs")
+molObj.OptimiseGeometry_7net_bin(
+    sevennet_env_path=envs / "sevennet",
+    sevennet_model_path="/path/to/sevennet-checkpoints",
+    sevennet_model="checkpoint_7net_nano_4.5.pth",
+)
+molObj.OptimiseGeometry_UMA_bin(uma_env_path=envs / "uma")
+molObj.OptimiseGeometry_OrbMol_bin(
+    orbmol_env_path=envs / "orbmol",
+    orbmol_model_path="/path/to/orbmol-checkpoints",
+    orbmol_model="orb-v3-conservative-omol-20250820.ckpt",
+)
+```
 
 ### Test to make sure Peregrine is correctly installed and working
 ```
@@ -87,6 +122,25 @@ chmod +x bin/*
 pytest -v -s
 ```
 Make sure the pathway to the xtb binary is set.
+
+### CREST and machine-learned potentials
+CREST, SevenNet, UMA and OrbMol each get their own environment, defined in the `envs` folder. Create all of them, or just the ones you name, inside this repository at `.conda/envs/<name>`:
+```
+bash scripts/create-conda-envs.sh
+bash scripts/create-conda-envs.sh uma orbmol
+```
+Running it again updates environments that already exist. Set `CONDA=mamba` to use mamba.
+
+The UMA weights are gated: accept the licence for `facebook/UMA` on Hugging Face, then log in once with `conda run -p .conda/envs/uma hf auth login`.
+
+Pass the environment folders to Peregrine in the same way as in the pixi section, with `.conda/envs` in place of `.pixi/envs`. For CREST jobs:
+```python
+ms.WriteCRESTInput(
+    crest_file_directory=Path("crest_runs"),
+    activate_CREST="conda activate /path/to/Peregrine/.conda/envs/crest",
+)
+```
+`activate_peregrine` defaults to `conda deactivate` followed by `conda activate chem-env`, so it only needs setting if your Peregrine environment has another name.
 
 # Description of Dependencies
 

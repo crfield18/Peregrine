@@ -1,0 +1,12 @@
+# fairchem UMA, for Molecule.OptimiseGeometry_UMA_bin.
+# Create with: bash scripts/create-conda-envs.sh uma
+# The UMA weights are gated: accept the licence for facebook/UMA on Hugging
+# Face, then log in once with: conda run -p .conda/envs/uma hf auth login
+name: uma-env
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - fairchem-core

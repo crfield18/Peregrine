@@ -44,3 +44,9 @@ __pycache__/
 /xtbrestart
 /xtbtopo.mol
 /timer.dat
+
+# Environment files
+/.conda/
+/.pixi/
+/envs/*
+!/envs/*.yml

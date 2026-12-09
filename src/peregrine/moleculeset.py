@@ -1097,6 +1097,7 @@ class MoleculeSet:
         temp: float = 300.0,
         shake: int = 0,
         hmass: float = 1.0,
+        activate_peregrine: str = "conda deactivate\nconda activate chem-env",
     ):
         os.makedirs(crest_file_directory, exist_ok=True)
         submit_jobs = ""
@@ -1122,6 +1123,7 @@ class MoleculeSet:
                 temp=temp,
                 shake=shake,
                 hmass=hmass,
+                activate_peregrine=activate_peregrine,
             )
             if job_scheduler_used == "slurm":
                 submit_jobs += (

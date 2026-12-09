@@ -4701,6 +4701,7 @@ python {self.Identifier}.py"""
         CPU_count: int = 4,
         max_memory: int = 1000,
         max_time: int = 2880,
+        activate_peregrine: str = "conda deactivate\nconda activate chem-env",
     ):
         time = _GeneralHelper_MinutesToHHMMSS(max_time)
         bash_str = f"""#!/bin/bash
@@ -4735,8 +4736,8 @@ cd $INPUT_DIR
 
 """
         if runtype == "dynamics":
-            bash_str += """conda deactivate crest-env
-conda activate chem-env
+            # Switch from the CREST environment back to one with Peregrine.
+            bash_str += f"""{activate_peregrine}
 python - << 'EOF'
 from pathlib import Path
 from peregrine.moleculeset import MoleculeSet
@@ -4774,6 +4775,7 @@ rm crest_dynamics.trj
         temp: float = 300.0,
         shake: int = 0,
         hmass: float = 1.0,
+        activate_peregrine: str = "conda deactivate\nconda activate chem-env",
     ):
         constraints_file = False
         os.makedirs(f"{str(crest_file_directory)}/{self.Identifier}", exist_ok=True)
@@ -4850,6 +4852,7 @@ crest {self.Identifier}.toml --T {CPU_count} > {self.Identifier}.out"""
                         crest_command=crest_command,
                         scratch_dir=scratch_dir,
                         HPC_partition=HPC_partition,
+                        activate_peregrine=activate_peregrine,
                     )
                 )
                 f.close()
@@ -7403,7 +7406,7 @@ $end"""
 
     def OptimiseGeometry_7net_bin(
         self,
-        sevennet_conda_env_path: str,
+        sevennet_env_path: str,
         sevennet_model_path: str,
         sevennet_model: str = "checkpoint_7net_nano_4.5.pth",
         cpu_or_gpu: str = "cpu",
@@ -7411,14 +7414,14 @@ $end"""
         max_steps: int = 300,
     ):
         # TODO: scrape results and save to molecule object from output
-        sevennet_conda_env_path = str(sevennet_conda_env_path)
-        if sevennet_conda_env_path[-1] != "/":
-            sevennet_conda_env_path += "/"
-        sevennet_conda_env_path = f"{sevennet_conda_env_path}bin/python"
+        sevennet_env_path = str(sevennet_env_path)
+        if sevennet_env_path[-1] != "/":
+            sevennet_env_path += "/"
+        sevennet_env_path = f"{sevennet_env_path}bin/python"
 
         result = subprocess.run(
             [
-                sevennet_conda_env_path, "-c",
+                sevennet_env_path, "-c",
                 "from sevenn.calculator import SevenNetCalculator;"
                 "from ase import Atoms as aseAtoms;"
                 "from pathlib import Path;"
@@ -7456,20 +7459,20 @@ $end"""
 
     def OptimiseGeometry_UMA_bin(
         self,
-        uma_conda_env_path: str,
+        uma_env_path: str,
         uma_model: str = "uma-s-1p2p1",
         cpu_or_gpu: str = "cpu",
         fmax: float = 0.05,   # eV/Å
         max_steps: int = 300,
     ):
         # TODO: scrape results and save to molecule object from output
-        uma_conda_env_path = str(uma_conda_env_path)
-        if uma_conda_env_path[-1] != "/":
-            uma_conda_env_path += "/"
-        uma_conda_env_path = f"{uma_conda_env_path}bin/python"
+        uma_env_path = str(uma_env_path)
+        if uma_env_path[-1] != "/":
+            uma_env_path += "/"
+        uma_env_path = f"{uma_env_path}bin/python"
         result = subprocess.run(
             [
-                uma_conda_env_path, "-c",
+                uma_env_path, "-c",
                 "from fairchem.core import FAIRChemCalculator, pretrained_mlip;"
                 "from ase import Atoms as aseAtoms;"
                 "from pathlib import Path;"
@@ -7505,7 +7508,7 @@ $end"""
 
     def OptimiseGeometry_OrbMol_bin(
         self,
-        orbmol_conda_env_path: str,
+        orbmol_env_path: str,
         orbmol_model_path: str,
         orbmol_model: str = "orb-v3-conservative-omol-20250820.ckpt",
         cpu_or_gpu: str = "cpu",
@@ -7513,7 +7516,7 @@ $end"""
         max_steps: int = 300,
     ):
         # TODO: scrape results and save to molecule object from output
-        python = Path(orbmol_conda_env_path).expanduser() / "bin" / "python"
+        python = Path(orbmol_env_path).expanduser() / "bin" / "python"
         model = Path(orbmol_model_path).expanduser() / orbmol_model
         if not python.is_file():
             raise FileNotFoundError(f"OrbMol interpreter not found: {python}")
