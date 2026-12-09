@@ -25,7 +25,6 @@ dependencies:
   - openpyxl
   - conda-forge::plotly
   - conda-forge::python-kaleido
-  - conda
   - dscribe
   - tblite-python
   - pyberny
