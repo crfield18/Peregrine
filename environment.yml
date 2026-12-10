@@ -25,7 +25,6 @@ dependencies:
   - openpyxl
   - conda-forge::plotly
   - conda-forge::python-kaleido
-  - conda
   - dscribe
   - tblite-python
   - pyberny
@@ -40,6 +39,8 @@ dependencies:
   - basis_set_exchange
   - dftd3-python
   - pyscf-dispersion
+  # For the Jupyter kernel: bash scripts/install-conda-kernel.sh
+  - ipykernel>=7.4.0,<8
   - pip:
     # 1.7.x raises "incompatible with multiplicity" in test_ReadXYZFiles_MOBH.
     - xyzgraph==1.6.16
