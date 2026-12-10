@@ -73,9 +73,7 @@ meson = "*"
 black = "*"
 h5py = "*"
 kmedoids = "*"
-# An unconstrained solve falls back to 0.7.0; the old pip install gave 1.x.
 pyddx = ">=1"
-# Imported by peregrine but never listed in environment.yml.
 networkx = "*"
 pytorch = "*"
 # Not imported by peregrine itself: the Psi4 and PySCF job scripts it writes
@@ -88,28 +86,20 @@ basis_set_exchange = "*"
 dftd3-python = "*"
 pyscf-dispersion = "*"
 ipykernel = ">=7.4.0,<8"
-# No xtb here on purpose. conda-forge xtb (6.8.0) has no g-xTB: it warns about
-# "--gxtb", runs GFN2-xTB instead and still exits 0, and inside this
-# environment it would be found ahead of the g-xTB build on PATH.
+# No xtb here on purpose. conda-forge xtb (6.8.0) has no g-xTB
 
 [tool.pixi.pypi-dependencies]
 peregrine = { path = ".", editable = true }
-# xyzgraph and mace-torch come from [project].dependencies, which pixi reads
-# as PyPI dependencies too, so they are not repeated here.
+nbstripout = "*"
 
-# Only the default feature, so the crest environment keeps using its own
-# conda-forge xtb. Prepending puts g-xTB ahead of any other xtb on PATH,
-# which is where Peregrine's binary finder looks first.
+
 [tool.pixi.activation.env]
 PATH = "$PIXI_PROJECT_ROOT/.pixi/gxtb/bin:$PATH"
 
 [tool.pixi.tasks]
 install-gxtb = "bash scripts/install-gxtb.sh"
-# Registers this environment as the "peregrine" Jupyter kernel. Jupyter starts
-# the kernel's python directly, without pixi's activation, so PATH is saved
-# into the kernelspec; it already has g-xTB first because the task runs inside
-# the activated environment. Rerun after moving the repo.
-install-kernel = { cmd = 'python -m ipykernel install --user --name peregrine-pixi --display-name peregrine-pixi --env PATH "$PATH"', description = "Register the peregrine Jupyter kernel" }
+# Registers this environment as the "peregrine-pixi" Jupyter kernel. Rerun after moving the repo.
+install-kernel = { cmd = 'python -m ipykernel install --user --name peregrine-pixi --display-name peregrine-pixi --env PATH "$PATH"', description = "Register the peregrine-pixi Jupyter kernel" }
 # One-off setup after cloning: pixi install --all && pixi run setup
 setup = { depends-on = ["install-gxtb", "install-kernel"], description = "Install g-xTB and the Jupyter kernel" }
 # Several tests run g-xTB, so make sure it is there first.

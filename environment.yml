@@ -49,3 +49,4 @@ dependencies:
     - meson
     - kmedoids
     - mace-torch[polar]
+    - nbstripout
