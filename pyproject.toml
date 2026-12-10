@@ -87,6 +87,7 @@ basis_set_exchange = "*"
 # Psi4 method, so the generated scripts fail without them.
 dftd3-python = "*"
 pyscf-dispersion = "*"
+ipykernel = ">=7.4.0,<8"
 # No xtb here on purpose. conda-forge xtb (6.8.0) has no g-xTB: it warns about
 # "--gxtb", runs GFN2-xTB instead and still exits 0, and inside this
 # environment it would be found ahead of the g-xTB build on PATH.
@@ -104,6 +105,13 @@ PATH = "$PIXI_PROJECT_ROOT/.pixi/gxtb/bin:$PATH"
 
 [tool.pixi.tasks]
 install-gxtb = "bash scripts/install-gxtb.sh"
+# Registers this environment as the "peregrine" Jupyter kernel. Jupyter starts
+# the kernel's python directly, without pixi's activation, so PATH is saved
+# into the kernelspec; it already has g-xTB first because the task runs inside
+# the activated environment. Rerun after moving the repo.
+install-kernel = { cmd = 'python -m ipykernel install --user --name peregrine-pixi --display-name peregrine-pixi --env PATH "$PATH"', description = "Register the peregrine Jupyter kernel" }
+# One-off setup after cloning: pixi install --all && pixi run setup
+setup = { depends-on = ["install-gxtb", "install-kernel"], description = "Install g-xTB and the Jupyter kernel" }
 # Several tests run g-xTB, so make sure it is there first.
 test = { cmd = "pytest -v -s", depends-on = ["install-gxtb"] }
 
@@ -118,3 +126,51 @@ pytorch-gpu = "*"
 
 [tool.pixi.environments]
 crest = { features = ["crest"], no-default-feature = true }
+sevennet = { features = ["sevennet"], no-default-feature = true }
+uma = { features = ["uma"], no-default-feature = true }
+orbmol = { features = ["orbmol"], no-default-feature = true }
+
+# ---------------------------------------------------------------------------
+# Machine-learned potentials, each in its own environment.
+# Peregrine's OptimiseGeometry_*_bin methods run <env>/bin/python as a
+# subprocess, so these never need peregrine itself installed. They are kept
+# apart because their pins clash (fairchem-core wants nvalchemi-toolkit-ops
+# >=0.4.1, orb-models wants <0.4; fairchem pins torch to one minor release).
+# torch comes from PyPI in all three: the Linux wheels already carry CUDA and
+# the macOS ones support Apple silicon. osx-64 is left out because PyTorch
+# stopped publishing Intel-Mac wheels after 2.2.
+# Interpreter paths after `pixi install -e <name>`:
+#   .pixi/envs/sevennet/bin/python
+#   .pixi/envs/uma/bin/python
+#   .pixi/envs/orbmol/bin/python
+# ---------------------------------------------------------------------------
+[tool.pixi.feature.sevennet]
+platforms = ["linux-64-cuda", "linux-64-cpu", "osx-arm64"]
+
+[tool.pixi.feature.sevennet.dependencies]
+python = "3.12.*"
+
+[tool.pixi.feature.sevennet.pypi-dependencies]
+sevenn = "*"
+
+[tool.pixi.feature.uma]
+platforms = ["linux-64-cuda", "linux-64-cpu", "osx-arm64"]
+
+[tool.pixi.feature.uma.dependencies]
+python = "3.12.*"
+
+[tool.pixi.feature.uma.pypi-dependencies]
+fairchem-core = "*"
+
+[tool.pixi.feature.orbmol]
+platforms = ["linux-64-cuda", "linux-64-cpu", "osx-arm64"]
+
+[tool.pixi.feature.orbmol.dependencies]
+python = "3.12.*"
+
+[tool.pixi.feature.orbmol.pypi-dependencies]
+# Peregrine's OrbMol worker uses the 0.5.x API (forcefield.calculator,
+# a pretrained loader that returns only the model). 0.6 moved both.
+orb-models = ">=0.5.5,<0.6"
+# Converts the Hugging Face .safetensors weights into the .ckpt orb-models loads.
+safetensors = "*"

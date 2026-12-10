@@ -1,10 +1,14 @@
+# General stuff
 .vscode
 __pycache__/
 *.pyc
 .DS_Store
 *.patch
+*.requirements.txt
 
 # Test outputs
+.pytest_cache
+
 /data/testing_data/AtomicDescriptors/*/*.mol
 !/data/testing_data/AtomicDescriptors/CoIILig-S2_SOAP-5-2-2/BIHGEE-S4_opt0.mol
 
@@ -44,3 +48,10 @@ __pycache__/
 /xtbrestart
 /xtbtopo.mol
 /timer.dat
+
+# Environment files
+/.conda/
+/.pixi/
+/.gxtb/
+/envs/*
+!/envs/*.yml

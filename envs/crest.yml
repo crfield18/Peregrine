@@ -1,0 +1,8 @@
+# CREST, kept out of chem-env because it brings conda-forge xtb with it,
+# which has no g-xTB and would shadow the g-xTB binary on PATH.
+# Create with: bash scripts/create-conda-envs.sh crest
+name: crest-env
+channels:
+  - conda-forge
+dependencies:
+  - crest
