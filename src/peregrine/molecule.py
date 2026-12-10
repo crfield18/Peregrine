@@ -8120,10 +8120,12 @@ import json, sys
 import numpy as np
 from ase import Atoms as aseAtoms
 from ase.optimize import BFGS
+import ase
 inp = json.load(sys.stdin)
 atoms = aseAtoms(symbols=inp['symbols'], positions=inp['positions'], pbc=False)
 atoms.info['charge'] = inp['charge']
 atoms.info['spin'] = inp['multiplicity']
+atoms.info["spin_multiplicity"] = inp[self.Multiplicity]
 """
 
 _MLIP_WORKER_TAIL = """
@@ -8140,6 +8142,10 @@ result = {
     'positions_A': atoms.get_positions().tolist(),
     'forces_eV_per_A': forces.tolist(),
 }
+try:
+    result['MLIP_atomic_energies_eV'] = atoms.get_potential_energies().tolist()
+except ase.calculators.calculator.PropertyNotImplementedError:
+    pass
 print('PEREGRINE_RESULT=' + json.dumps(result, allow_nan=False))
 """
 
