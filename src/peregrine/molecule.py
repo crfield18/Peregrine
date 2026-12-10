@@ -7479,6 +7479,22 @@ $end"""
         payload.update(model=str(model), device=_MLIPDevice(cpu_or_gpu))
         return _RunMLIPWorker("OrbMol", orbmol_env_path, _ORBMOL_WORKER, payload)
 
+    def OptimiseGeometry_PET_bin(
+        self,
+        pet_env_path: str,
+        pet_model_path: str,
+        pet_model: str = "pet-omol-s-v1.0.0.ckpt",
+        cpu_or_gpu: str = "cpu",
+        fmax: float = 0.05,  # eV/Å
+        max_steps: int = 300,
+    ) -> dict:
+        model = Path(pet_model_path).expanduser() / pet_model
+        if not model.is_file():
+            raise FileNotFoundError(f"PET checkpoint not found: {model}")
+        payload = self._BuildMLIPPayload(fmax, max_steps)
+        payload.update(model=str(model), device=_MLIPDevice(cpu_or_gpu))
+        return _RunMLIPWorker("PET", pet_env_path, _PET_WORKER, payload)
+
     def CalculateBondLengthPES(
         self,
         PES_BondLengths: list[float],
@@ -8174,6 +8190,14 @@ model = pretrained.orb_v3_conservative_omol(
     precision='float32-highest', compile=False,
 )
 atoms.calc = ORBCalculator(model, device=inp['device'], conservative=True)
+""" + _MLIP_WORKER_TAIL
+
+_PET_WORKER = _MLIP_WORKER_HEAD + """
+from upet.ase import UPETCalculator
+atoms.calc = UPETCalculator(
+    checkpoint_path=inp['model'],
+    device=inp['device'],
+)
 """ + _MLIP_WORKER_TAIL
 
 # Variables from the parent process (e.g. a Jupyter kernel) that break a
